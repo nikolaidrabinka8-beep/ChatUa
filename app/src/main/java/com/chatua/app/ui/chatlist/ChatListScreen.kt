@@ -1,0 +1,276 @@
+package com.chatua.app.ui.chatlist
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chatua.app.data.ChatEntity
+import com.chatua.app.ui.Avatar
+import com.chatua.app.ui.formatListTime
+import com.chatua.app.ui.theme.LocalChatColors
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun ChatListScreen(
+    onOpenChat: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    vm: ChatListViewModel = viewModel(),
+) {
+    val chats by vm.chats.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val colors = LocalChatColors.current
+
+    var searching by remember { mutableStateOf(false) }
+    var showNewChat by remember { mutableStateOf(false) }
+    var menuChatId by remember { mutableStateOf<Long?>(null) }
+
+    val barColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = colors.appBar,
+        titleContentColor = colors.onAppBar,
+        navigationIconContentColor = colors.onAppBar,
+        actionIconContentColor = colors.onAppBar,
+    )
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                colors = barColors,
+                navigationIcon = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Настройки")
+                    }
+                },
+                title = {
+                    if (searching) {
+                        TextField(
+                            value = query,
+                            onValueChange = { vm.query.value = it },
+                            singleLine = true,
+                            placeholder = { Text("Поиск", color = Color.White.copy(alpha = 0.6f)) },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                cursorColor = Color.White,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text("ChatUa", fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        if (searching) vm.query.value = ""
+                        searching = !searching
+                    }) {
+                        Icon(
+                            if (searching) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = "Поиск",
+                        )
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showNewChat = true },
+                containerColor = colors.badge,
+                contentColor = Color.White,
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = "Новый чат")
+            }
+        },
+    ) { padding ->
+        if (chats.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text(
+                    text = if (query.isBlank()) "Чатов пока нет.\nНажмите ✏️, чтобы начать." else "Ничего не найдено",
+                    color = colors.meta,
+                )
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                items(chats, key = { it.id }) { chat ->
+                    Box {
+                        ChatRow(
+                            chat = chat,
+                            onClick = { onOpenChat(chat.id) },
+                            onLongClick = { menuChatId = chat.id },
+                        )
+                        DropdownMenu(
+                            expanded = menuChatId == chat.id,
+                            onDismissRequest = { menuChatId = null },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (chat.isPinned) "Открепить" else "Закрепить") },
+                                onClick = {
+                                    vm.setPinned(chat, !chat.isPinned)
+                                    menuChatId = null
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Удалить чат") },
+                                onClick = {
+                                    vm.delete(chat)
+                                    menuChatId = null
+                                },
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 78.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    )
+                }
+            }
+        }
+    }
+
+    if (showNewChat) {
+        NewChatDialog(
+            onDismiss = { showNewChat = false },
+            onCreate = {
+                vm.createChat(it)
+                showNewChat = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val colors = LocalChatColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(title = chat.title, seed = chat.id, kind = chat.kind)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = chat.title,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                )
+                Text(
+                    text = formatListTime(chat.lastTimestamp),
+                    color = colors.meta,
+                    fontSize = 12.sp,
+                )
+            }
+            Spacer(Modifier.padding(top = 2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = chat.lastMessage.ifEmpty { "Нет сообщений" },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = colors.meta,
+                    fontSize = 14.sp,
+                )
+                if (chat.unread > 0) {
+                    Box(
+                        modifier = Modifier
+                            .background(colors.badge, RoundedCornerShape(50))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = chat.unread.toString(),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                } else if (chat.isPinned) {
+                    Icon(
+                        Icons.Filled.PushPin,
+                        contentDescription = "Закреплён",
+                        tint = colors.meta,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewChatDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый чат") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text("Имя собеседника") },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) { Text("Создать") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
+}

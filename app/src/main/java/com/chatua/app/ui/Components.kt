@@ -1,0 +1,72 @@
+package com.chatua.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chatua.app.data.ChatKind
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val avatarColors = listOf(
+    Color(0xFFE17076), Color(0xFFFAA774), Color(0xFF7BC862), Color(0xFF65AADD),
+    Color(0xFFA695E7), Color(0xFFEE7AAE), Color(0xFF6EC9CB),
+)
+
+@Composable
+fun Avatar(title: String, seed: Long, kind: Int, size: Dp = 54.dp) {
+    val color = if (kind == ChatKind.SAVED) Color(0xFF3390EC)
+    else avatarColors[(seed % avatarColors.size).toInt()]
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (kind == ChatKind.SAVED) {
+            Icon(Icons.Filled.Bookmark, contentDescription = null, tint = Color.White)
+        } else {
+            Text(
+                text = initials(title),
+                color = Color.White,
+                fontWeight = FontWeight.Medium,
+                fontSize = (size.value * 0.38f).sp,
+            )
+        }
+    }
+}
+
+private fun initials(title: String): String =
+    title.trim().split(" ").filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifEmpty { "?" }
+
+private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+private val dateFormat = DateTimeFormatter.ofPattern("dd.MM")
+
+/** Сегодня — часы и минуты, иначе — день и месяц. */
+fun formatListTime(timestamp: Long): String {
+    if (timestamp <= 0L) return ""
+    val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+    return if (dateTime.toLocalDate() == LocalDate.now()) dateTime.format(timeFormat)
+    else dateTime.format(dateFormat)
+}
+
+fun formatMessageTime(timestamp: Long): String =
+    Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).format(timeFormat)
