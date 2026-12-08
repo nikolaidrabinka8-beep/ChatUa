@@ -11,29 +11,42 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /**
- * Единая точка доступа к чатам и сообщениям.
+ * Единая точка доступа к чатам и сообщениям для UI.
  *
- * Сейчас всё хранится локально (Room), а ответы дают «боты».
- * Чтобы подключить настоящий сервер (WebSocket / Firebase), достаточно
- * заменить внутренности [send] и добавить синхронизацию — UI менять не нужно.
+ * Если Firebase настроен ([FirebaseBackend.isConfigured]) — чаты облачные и синхронизируются
+ * с Firestore. Если нет — работает локальный демо-режим с ботами.
  */
 class ChatRepository(
     private val dao: ChatDao,
     private val scope: CoroutineScope,
+    private val backend: FirebaseBackend,
 ) {
     val chats: Flow<List<ChatEntity>> = dao.observeChats()
+
+    val isCloud: Boolean get() = backend.isConfigured
 
     private val _typing = MutableStateFlow<Set<Long>>(emptySet())
     val typing: StateFlow<Set<Long>> = _typing.asStateFlow()
 
     private val openChatId = MutableStateFlow<Long?>(null)
 
+    init {
+        backend.isChatOpen = { id -> openChatId.value == id }
+    }
+
     fun chat(id: Long): Flow<ChatEntity?> = dao.observeChat(id)
 
     fun messages(chatId: Long): Flow<List<MessageEntity>> = dao.observeMessages(chatId)
 
-    suspend fun createChat(title: String): Long =
-        dao.insertChat(ChatEntity(title = title, lastTimestamp = System.currentTimeMillis()))
+    /**
+     * Облако: [input] — email собеседника. Демо: [input] — имя нового чата.
+     * Возвращает текст ошибки или null, если всё удалось.
+     */
+    suspend fun createChat(input: String): String? {
+        if (backend.isConfigured) return backend.startChatWithEmail(input)
+        dao.insertChat(ChatEntity(title = input.trim(), lastTimestamp = System.currentTimeMillis()))
+        return null
+    }
 
     suspend fun setPinned(chatId: Long, pinned: Boolean) = dao.setPinned(chatId, pinned)
 
@@ -41,7 +54,8 @@ class ChatRepository(
 
     suspend fun openChat(chatId: Long) {
         openChatId.value = chatId
-        dao.clearUnread(chatId)
+        val chat = dao.getChat(chatId) ?: return
+        if (chat.remoteId != null) backend.markRead(chat) else dao.clearUnread(chatId)
     }
 
     fun closeChat(chatId: Long) {
@@ -53,6 +67,11 @@ class ChatRepository(
         if (clean.isEmpty()) return
         val chat = dao.getChat(chatId) ?: return
         if (chat.kind == ChatKind.CHANNEL) return
+
+        if (chat.remoteId != null) {
+            backend.sendMessage(chat, clean)
+            return
+        }
 
         val now = System.currentTimeMillis()
         val isSaved = chat.kind == ChatKind.SAVED
@@ -73,6 +92,9 @@ class ChatRepository(
     }
 
     suspend fun deleteMessage(chatId: Long, messageId: Long) {
+        val message = dao.getMessage(messageId) ?: return
+        val chat = dao.getChat(chatId)
+        if (chat != null && message.remoteId != null) backend.deleteMessage(chat, message)
         dao.deleteMessage(messageId)
         val last = dao.lastMessage(chatId)
         dao.updateLast(chatId, last?.text.orEmpty(), last?.timestamp ?: 0L, 0)
@@ -97,30 +119,30 @@ class ChatRepository(
         dao.updateLast(chatId, reply, now, unreadDelta)
     }
 
-    /** Первый запуск: создаём несколько чатов, чтобы приложение не было пустым. */
+    /** Первый запуск демо-режима: создаём несколько чатов, чтобы приложение не было пустым. */
     suspend fun seedIfNeeded(settings: SettingsStore) {
-        if (settings.seeded) return
+        if (backend.isConfigured || settings.seeded) return
         val now = System.currentTimeMillis()
         val minute = 60_000L
 
         val saved = dao.insertChat(
             ChatEntity(title = "Избранное", kind = ChatKind.SAVED, isPinned = true)
         )
-        addIncomingSeed(saved, "Здесь можно сохранять заметки для себя ✍️", now - 50 * minute, outgoing = true)
+        addSeedMessage(saved, "Здесь можно сохранять заметки для себя ✍️", now - 50 * minute, outgoing = true)
 
         val news = dao.insertChat(
             ChatEntity(title = "Новости ChatUa", kind = ChatKind.CHANNEL, isPinned = true)
         )
-        addIncomingSeed(news, "Добро пожаловать в ChatUa! 🇺🇦", now - 40 * minute)
-        addIncomingSeed(news, "Это канал: писать в нём могут только администраторы.", now - 39 * minute, unread = 1)
+        addSeedMessage(news, "Добро пожаловать в ChatUa! 🇺🇦", now - 40 * minute)
+        addSeedMessage(news, "Это канал: писать в нём могут только администраторы.", now - 39 * minute, unread = 1)
 
         val bot = dao.insertChat(ChatEntity(title = "ChatUa Bot"))
-        addIncomingSeed(bot, "Привет! Напиши мне что-нибудь или отправь /help.", now - 5 * minute, unread = 1)
+        addSeedMessage(bot, "Привет! Напиши мне что-нибудь или отправь /help.", now - 5 * minute, unread = 1)
 
         settings.seeded = true
     }
 
-    private suspend fun addIncomingSeed(
+    private suspend fun addSeedMessage(
         chatId: Long,
         text: String,
         time: Long,

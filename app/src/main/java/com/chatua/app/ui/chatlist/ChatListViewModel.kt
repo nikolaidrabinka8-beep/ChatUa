@@ -13,7 +13,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ChatListViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = (app as ChatUaApp).container.repository
+    private val container = (app as ChatUaApp).container
+    private val repo = container.repository
+
+    /** true — чаты облачные (Firebase), false — локальный демо-режим. */
+    val isCloud: Boolean = repo.isCloud
+    val syncError: StateFlow<String?> = container.backend.syncError
 
     val query = MutableStateFlow("")
 
@@ -26,9 +31,10 @@ class ChatListViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun createChat(title: String) {
-        val clean = title.trim()
-        if (clean.isNotEmpty()) viewModelScope.launch { repo.createChat(clean) }
+    /** [onDone] получает текст ошибки или null при успехе. */
+    fun createChat(input: String, onDone: (String?) -> Unit) {
+        if (input.isBlank()) return
+        viewModelScope.launch { onDone(repo.createChat(input)) }
     }
 
     fun setPinned(chat: ChatEntity, pinned: Boolean) {

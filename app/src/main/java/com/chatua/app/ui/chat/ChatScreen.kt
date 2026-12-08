@@ -92,6 +92,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
     val current = chat
     val subtitle = when {
         typing -> "печатает…"
+        current?.remoteId != null -> ""
         current?.kind == ChatKind.CHANNEL -> "канал"
         current?.kind == ChatKind.SAVED -> "заметки"
         else -> "в сети"
@@ -119,7 +120,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(current?.title.orEmpty(), fontSize = 17.sp, maxLines = 1)
-                            Text(
+                            if (subtitle.isNotEmpty()) Text(
                                 subtitle,
                                 fontSize = 12.sp,
                                 color = colors.onAppBar.copy(alpha = 0.75f),
@@ -240,13 +241,16 @@ private fun MessageBubble(message: MessageEntity, onDelete: () -> Unit) {
                         menu = false
                     },
                 )
-                DropdownMenuItem(
-                    text = { Text("Удалить") },
-                    onClick = {
-                        onDelete()
-                        menu = false
-                    },
-                )
+                // Чужие сообщения в облачном чате удалить нельзя (правила Firestore).
+                if (message.isOutgoing || message.remoteId == null) {
+                    DropdownMenuItem(
+                        text = { Text("Удалить") },
+                        onClick = {
+                            onDelete()
+                            menu = false
+                        },
+                    )
+                }
             }
         }
     }

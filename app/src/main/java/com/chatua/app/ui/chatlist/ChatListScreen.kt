@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,10 +69,13 @@ fun ChatListScreen(
 ) {
     val chats by vm.chats.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val syncError by vm.syncError.collectAsStateWithLifecycle()
     val colors = LocalChatColors.current
 
     var searching by remember { mutableStateOf(false) }
     var showNewChat by remember { mutableStateOf(false) }
+    var newChatBusy by remember { mutableStateOf(false) }
+    var newChatError by remember { mutableStateOf<String?>(null) }
     var menuChatId by remember { mutableStateOf<Long?>(null) }
 
     val barColors = TopAppBarDefaults.topAppBarColors(
@@ -136,8 +142,15 @@ fun ChatListScreen(
         if (chats.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (query.isBlank()) "Чатов пока нет.\nНажмите ✏️, чтобы начать." else "Ничего не найдено",
+                    text = when {
+                        syncError != null -> syncError.orEmpty()
+                        query.isNotBlank() -> "Ничего не найдено"
+                        vm.isCloud -> "Чатов пока нет.\nНажмите ✏️ и введите email друга."
+                        else -> "Чатов пока нет.\nНажмите ✏️, чтобы начать."
+                    },
                     color = colors.meta,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(32.dp),
                 )
             }
         } else {
@@ -160,13 +173,15 @@ fun ChatListScreen(
                                     menuChatId = null
                                 },
                             )
-                            DropdownMenuItem(
-                                text = { Text("Удалить чат") },
-                                onClick = {
-                                    vm.delete(chat)
-                                    menuChatId = null
-                                },
-                            )
+                            if (!vm.isCloud) {
+                                DropdownMenuItem(
+                                    text = { Text("Удалить чат") },
+                                    onClick = {
+                                        vm.delete(chat)
+                                        menuChatId = null
+                                    },
+                                )
+                            }
                         }
                     }
                     HorizontalDivider(
@@ -180,10 +195,21 @@ fun ChatListScreen(
 
     if (showNewChat) {
         NewChatDialog(
-            onDismiss = { showNewChat = false },
-            onCreate = {
-                vm.createChat(it)
+            cloud = vm.isCloud,
+            busy = newChatBusy,
+            error = newChatError,
+            onDismiss = {
                 showNewChat = false
+                newChatError = null
+            },
+            onCreate = { input ->
+                newChatBusy = true
+                newChatError = null
+                vm.createChat(input) { error ->
+                    newChatBusy = false
+                    newChatError = error
+                    if (error == null) showNewChat = false
+                }
             },
         )
     }
@@ -255,21 +281,42 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
 }
 
 @Composable
-private fun NewChatDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+private fun NewChatDialog(
+    cloud: Boolean,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit,
+) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый чат") },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                label = { Text("Имя собеседника") },
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(if (cloud) "Email собеседника" else "Имя собеседника") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (cloud) KeyboardType.Email else KeyboardType.Text
+                    ),
+                )
+                if (error != null) {
+                    Text(
+                        error,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) { Text("Создать") }
+            TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank() && !busy) {
+                Text(if (busy) "Ищем…" else if (cloud) "Начать чат" else "Создать")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )

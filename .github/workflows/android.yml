@@ -16,6 +16,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Если google-services.json не закоммичен, берём его из секрета GOOGLE_SERVICES_JSON.
+      # Без файла APK соберётся в демо-режиме (без Firebase).
+      - name: Firebase config from secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          if [ -f app/google-services.json ]; then echo "Firebase: включён"; else echo "Firebase: нет google-services.json, демо-режим"; fi
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"

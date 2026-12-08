@@ -1,37 +1,52 @@
 # ChatUa
 
-Android-мессенджер в стиле Telegram. Kotlin, Jetpack Compose, Room.
+Android-мессенджер в стиле Telegram. Kotlin, Jetpack Compose, Room, Firebase.
 
-## Что уже есть
+## Что есть
 
-- Список чатов: закреплённые сверху, аватары с инициалами, время, счётчик непрочитанных, поиск
-- Экран переписки: пузыри входящих/исходящих, время, галочки «отправлено/прочитано», индикатор «печатает…»
-- Долгое нажатие: закрепить/удалить чат, копировать/удалить сообщение
-- Типы чатов: обычный, «Избранное», канал (только чтение)
-- Светлая и тёмная темы в цветах Telegram, выбор в настройках
-- Локальное хранение в Room. Ответы в чатах пока даёт демо-бот (`/help`, `/time`, `/joke`)
+- Вход и регистрация по email и паролю (Firebase Auth)
+- Чаты 1 на 1: найти человека по email и начать переписку (Firestore), синхронизация между устройствами
+- Список чатов: закреплённые, аватары, время, счётчик непрочитанных, поиск
+- Переписка: пузыри, галочки «отправлено/прочитано», копирование и удаление своих сообщений
+- Работает офлайн: переписка хранится в Room, сообщения уходят, когда появляется сеть
+- Светлая и тёмная темы в цветах Telegram
 
-## Чего пока нет
+Без Firebase приложение запускается в **демо-режиме**: локальные чаты и бот (`/help`, `/time`, `/joke`).
 
-Это демо-версия без сервера: сообщения не уходят другим людям. Заглушки: эмодзи, вложения, голосовые.
-Для настоящего обмена нужен бэкенд (например, Firebase или свой WebSocket-сервер) и регистрация по номеру/почте.
-Место подключения — `ChatRepository.send()` в `data/ChatRepository.kt`, UI менять не придётся.
+## Подключение Firebase
+
+1. [console.firebase.google.com](https://console.firebase.google.com) → **Add project**.
+2. В проекте: **Add app → Android**, package name: `com.chatua.app`. Скачайте `google-services.json`.
+3. **Build → Authentication → Sign-in method** → включите **Email/Password**.
+4. **Build → Firestore Database → Create database**, затем вкладка **Rules** — вставьте содержимое `firestore.rules` из этого репозитория и нажмите **Publish**.
+5. Положите `google-services.json` в папку `app/` и закоммитьте. Либо добавьте его содержимое в секрет репозитория `GOOGLE_SERVICES_JSON` (Settings → Secrets and variables → Actions).
+6. Пересоберите приложение: GitHub Actions соберёт APK сам, либо запустите из Android Studio.
+
+## Структура данных Firestore
+
+```
+users/{uid}                     name, email, emailLower
+chats/{uidA_uidB}               members[2], memberNames{uid: имя}, createdAt, readAt{uid: время}
+chats/{chatId}/messages/{id}    senderId, text, timestamp
+```
+
+## Ограничения
+
+- Только личные чаты 1 на 1. Группы, каналы, медиа, голосовые, пуш-уведомления в фоне — пока нет.
+- Профили читаются всеми вошедшими пользователями (нужно для поиска по email). Для публичного релиза стоит вынести поиск в Cloud Function.
+- Чат нельзя удалить; чужие сообщения нельзя удалить.
 
 ## Сборка
 
-Нужны Android Studio (Koala или новее) и JDK 17.
+Нужны Android Studio (Koala или новее) и JDK 17. Откройте папку проекта, дождитесь синхронизации Gradle и запустите `app` (Android 8.0+).
+Без Android Studio: GitHub → Actions → Android CI → артефакт `ChatUa-debug-apk`.
 
-1. Откройте папку проекта в Android Studio, дождитесь синхронизации Gradle.
-2. Запустите `app` на эмуляторе или телефоне (Android 8.0+).
-
-Без Android Studio: GitHub Actions (вкладка Actions → Android CI) собирает debug-APK и прикладывает его к запуску.
-
-## Структура
+## Структура кода
 
 ```
 app/src/main/java/com/chatua/app/
-├── MainActivity.kt        навигация
+├── MainActivity.kt        навигация, переключение вход ↔ чаты
 ├── ChatUaApp.kt           контейнер зависимостей
-├── data/                  Room, репозиторий, настройки, демо-бот
-└── ui/                    экраны: chatlist, chat, settings, тема
+├── data/                  Room, ChatRepository, FirebaseBackend, демо-бот
+└── ui/                    auth, chatlist, chat, settings, theme
 ```

@@ -7,12 +7,12 @@ import androidx.room.PrimaryKey
 
 /** Тип чата. */
 object ChatKind {
-    const val CONTACT = 0   // обычный собеседник (в демо отвечает бот)
+    const val CONTACT = 0   // обычный собеседник (в демо-режиме отвечает бот)
     const val SAVED = 1     // «Избранное» — заметки самому себе
     const val CHANNEL = 2   // канал: только чтение
 }
 
-@Entity(tableName = "chats")
+@Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])
 data class ChatEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -21,6 +21,12 @@ data class ChatEntity(
     val lastMessage: String = "",
     val lastTimestamp: Long = 0,
     val unread: Int = 0,
+    /** id документа в Firestore; null — чат только локальный (демо). */
+    val remoteId: String? = null,
+    /** До какого момента я прочитал чат. */
+    val readAt: Long = 0,
+    /** До какого момента прочитал собеседник. */
+    val peerReadAt: Long = 0,
 )
 
 @Entity(
@@ -33,7 +39,7 @@ data class ChatEntity(
             onDelete = ForeignKey.CASCADE,
         )
     ],
-    indices = [Index("chatId")],
+    indices = [Index("chatId"), Index(value = ["remoteId"], unique = true)],
 )
 data class MessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -42,4 +48,5 @@ data class MessageEntity(
     val timestamp: Long,
     val isOutgoing: Boolean,
     val isRead: Boolean = false,
+    val remoteId: String? = null,
 )

@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,7 +38,9 @@ import com.chatua.app.ui.theme.LocalChatColors
 @Composable
 fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
     val mode by vm.themeMode.collectAsStateWithLifecycle()
-    val name by vm.userName.collectAsStateWithLifecycle()
+    val localName by vm.userName.collectAsStateWithLifecycle()
+    val cloudUser by vm.cloudUser.collectAsStateWithLifecycle()
+    val name = cloudUser?.name ?: localName
     val colors = LocalChatColors.current
 
     Scaffold(
@@ -64,13 +67,27 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
             ) {
                 Avatar(title = name.ifBlank { "Вы" }, seed = 3, kind = ChatKind.CONTACT, size = 64.dp)
                 Spacer(Modifier.width(16.dp))
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = vm::setUserName,
-                    singleLine = true,
-                    label = { Text("Ваше имя") },
-                    modifier = Modifier.weight(1f),
-                )
+                val account = cloudUser
+                if (account != null) {
+                    Column(Modifier.weight(1f)) {
+                        Text(account.name, fontSize = 18.sp)
+                        Text(account.email, color = colors.meta, fontSize = 14.sp)
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = localName,
+                        onValueChange = vm::setUserName,
+                        singleLine = true,
+                        label = { Text("Ваше имя") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (cloudUser != null) {
+                TextButton(
+                    onClick = vm::signOut,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) { Text("Выйти из аккаунта") }
             }
             HorizontalDivider()
 
@@ -100,7 +117,8 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
             HorizontalDivider(Modifier.padding(top = 8.dp))
 
             Text(
-                "ChatUa 1.0 — демо-версия. Сообщения хранятся только на этом устройстве.",
+                if (cloudUser != null) "ChatUa 1.1 — сообщения синхронизируются через Firebase."
+                else "ChatUa 1.1 — демо-режим. Сообщения хранятся только на этом устройстве.",
                 color = colors.meta,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(16.dp),

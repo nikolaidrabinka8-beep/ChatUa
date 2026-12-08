@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import com.chatua.app.data.ChatDatabase
 import com.chatua.app.data.ChatRepository
+import com.chatua.app.data.FirebaseBackend
 import com.chatua.app.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +25,13 @@ class ChatUaApp : Application() {
 /** Ручной DI-контейнер: хватает для приложения такого размера. */
 class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val database = Room.databaseBuilder(context, ChatDatabase::class.java, "chatua.db").build()
+    private val database = Room.databaseBuilder(context, ChatDatabase::class.java, "chatua.db")
+        .fallbackToDestructiveMigration()
+        .build()
 
     val settings = SettingsStore(context)
-    val repository = ChatRepository(database.chatDao(), scope)
+    val backend = FirebaseBackend(context, database.chatDao(), scope)
+    val repository = ChatRepository(database.chatDao(), scope, backend)
 
     init {
         scope.launch { repository.seedIfNeeded(settings) }
