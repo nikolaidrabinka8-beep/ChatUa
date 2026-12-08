@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "653980934926",
+    "project_id": "chatua-4ebb3",
+    "storage_bucket": "chatua-4ebb3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:653980934926:android:70c3a8128a178282ac2d5f",
+        "android_client_info": {
+          "package_name": "com.chatua.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnXIcOQAiNIB-XEyBM4hwXK4sbBtPj9Cw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
