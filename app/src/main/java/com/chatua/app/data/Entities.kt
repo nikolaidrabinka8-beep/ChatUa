@@ -27,6 +27,8 @@ data class ChatEntity(
     val readAt: Long = 0,
     /** До какого момента прочитал собеседник. */
     val peerReadAt: Long = 0,
+    /** uid собеседника в Firebase (для статуса «в сети» и «печатает…»). */
+    val peerUid: String? = null,
 )
 
 @Entity(
@@ -49,4 +51,10 @@ data class MessageEntity(
     val isOutgoing: Boolean,
     val isRead: Boolean = false,
     val remoteId: String? = null,
+    /** Сообщение изменено после отправки. */
+    val edited: Boolean = false,
+    /** Ответ на другое сообщение: id оригинала, автор и начало его текста. */
+    val replyToRemoteId: String? = null,
+    val replyAuthor: String? = null,
+    val replyText: String? = null,
 )

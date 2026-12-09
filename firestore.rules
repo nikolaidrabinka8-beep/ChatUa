@@ -1,14 +1,26 @@
 rules_version = '2';
 
-// Вставьте это в Firebase Console → Firestore Database → Rules и нажмите «Publish».
+// Firebase Console → Firestore Database → Rules: вставьте и нажмите «Publish».
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Профили: читать может любой вошедший (нужно для поиска по email),
-    // писать — только владелец.
+    // Профили: читать может любой вошедший (поиск по email и показ «в сети»),
+    // писать — только владелец. Сменить username можно только на тот, что занят за ним в usernames.
     match /users/{uid} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && (!('username' in request.resource.data)
+            || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
+    }
+
+    // Резерв @username. Читать можно без входа (проверка занятости при регистрации),
+    // создать — только на себя; чужое имя перезаписать нельзя (update запрещён).
+    match /usernames/{name} {
+      allow get: if true;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == name;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // Чат 1 на 1: доступен только двум участникам.
@@ -27,6 +39,11 @@ service cloud.firestore {
         allow create: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
           && request.resource.data.senderId == request.auth.uid;
+        // Править можно только свой текст: автор и время не меняются.
+        allow update: if request.auth != null
+          && resource.data.senderId == request.auth.uid
+          && request.resource.data.senderId == resource.data.senderId
+          && request.resource.data.timestamp == resource.data.timestamp;
         allow delete: if request.auth != null
           && resource.data.senderId == request.auth.uid;
       }

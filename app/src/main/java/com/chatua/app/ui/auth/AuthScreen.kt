@@ -50,6 +50,7 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
 
     var register by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
@@ -98,6 +99,16 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it.removePrefix("@"); vm.clearError() },
+                    label = { Text("Имя пользователя") },
+                    prefix = { Text("@") },
+                    supportingText = { Text("Латиница, цифры и _, от 5 символов. По нему вас смогут найти.") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
             }
             OutlinedTextField(
                 value = email,
@@ -129,7 +140,7 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
 
             Spacer(Modifier.height(20.dp))
             Button(
-                onClick = { vm.submit(register, name, email, password) },
+                onClick = { vm.submit(register, name, username, email, password) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) {

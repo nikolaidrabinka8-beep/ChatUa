@@ -7,15 +7,34 @@ import androidx.lifecycle.viewModelScope
 import com.chatua.app.ChatUaApp
 import com.chatua.app.data.ChatEntity
 import com.chatua.app.data.MessageEntity
+import com.chatua.app.data.PeerInfo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Что показать в шапке чата о собеседнике. */
+data class PeerStatus(
+    val username: String? = null,
+    val typing: Boolean = false,
+    val online: Boolean = false,
+    val lastSeen: Long = 0,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val repo = (app as ChatUaApp).container.repository
     private val chatId: Long = checkNotNull(savedState.get<Long>("chatId"))
+    private var lastTypingSent = 0L
 
     val chat: StateFlow<ChatEntity?> = repo.chat(chatId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -23,8 +42,31 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     val messages: StateFlow<List<MessageEntity>> = repo.messages(chatId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Демо-режим: бот «печатает». */
     val isTyping: StateFlow<Boolean> = repo.typing.map { chatId in it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val peerInfo = chat
+        .distinctUntilChangedBy { it?.remoteId to it?.peerUid }
+        .flatMapLatest { c -> if (c == null) flowOf(PeerInfo()) else repo.observePeer(c) }
+
+    private val ticker = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(1_000)
+        }
+    }
+
+    /** Статус собеседника: «печатает», «в сети» или «был(а) в сети». Пересчитывается раз в секунду. */
+    val peerStatus: StateFlow<PeerStatus> = combine(peerInfo, ticker) { info, now ->
+        PeerStatus(
+            username = info.username,
+            typing = now - info.typingAt < TYPING_TIMEOUT_MS,
+            online = info.online && now - info.lastSeen < ONLINE_TIMEOUT_MS,
+            lastSeen = info.lastSeen,
+        )
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PeerStatus())
 
     fun onOpen() {
         viewModelScope.launch { repo.openChat(chatId) }
@@ -32,11 +74,28 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     fun onClose() = repo.closeChat(chatId)
 
-    fun send(text: String) {
-        viewModelScope.launch { repo.send(chatId, text) }
+    fun send(text: String, replyTo: MessageEntity?) {
+        viewModelScope.launch { repo.send(chatId, text, replyTo?.id) }
+    }
+
+    fun edit(message: MessageEntity, text: String) {
+        viewModelScope.launch { repo.editMessage(chatId, message.id, text) }
+    }
+
+    /** Вызывается при вводе текста; сообщает собеседнику «печатает…» не чаще раза в 3 секунды. */
+    fun onTyping() {
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSent < 3_000) return
+        lastTypingSent = now
+        repo.setTyping(chatId)
     }
 
     fun delete(message: MessageEntity) {
         viewModelScope.launch { repo.deleteMessage(chatId, message.id) }
+    }
+
+    private companion object {
+        const val TYPING_TIMEOUT_MS = 6_000L
+        const val ONLINE_TIMEOUT_MS = 150_000L
     }
 }

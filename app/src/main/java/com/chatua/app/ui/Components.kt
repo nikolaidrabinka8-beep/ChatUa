@@ -22,6 +22,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val avatarColors = listOf(
     Color(0xFFE17076), Color(0xFFFAA774), Color(0xFF7BC862), Color(0xFF65AADD),
@@ -70,3 +71,32 @@ fun formatListTime(timestamp: Long): String {
 
 fun formatMessageTime(timestamp: Long): String =
     Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).format(timeFormat)
+
+private val ruLocale = Locale("ru")
+
+fun dayOf(timestamp: Long): Long =
+    Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+/** Заголовок дня в переписке: «Сегодня», «Вчера», «7 декабря». */
+fun formatDayLabel(epochDay: Long): String {
+    val date = LocalDate.ofEpochDay(epochDay)
+    val today = LocalDate.now()
+    return when {
+        date == today -> "Сегодня"
+        date == today.minusDays(1) -> "Вчера"
+        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("d MMMM", ruLocale))
+        else -> date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", ruLocale))
+    }
+}
+
+/** «сегодня в 14:05», «вчера в 09:30» или дата. */
+fun formatLastSeen(timestamp: Long): String {
+    val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+    val date = dateTime.toLocalDate()
+    val today = LocalDate.now()
+    return when {
+        date == today -> "сегодня в ${dateTime.format(timeFormat)}"
+        date == today.minusDays(1) -> "вчера в ${dateTime.format(timeFormat)}"
+        else -> date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }
+}

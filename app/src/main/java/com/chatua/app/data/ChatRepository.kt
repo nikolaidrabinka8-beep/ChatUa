@@ -39,11 +39,11 @@ class ChatRepository(
     fun messages(chatId: Long): Flow<List<MessageEntity>> = dao.observeMessages(chatId)
 
     /**
-     * Облако: [input] — email собеседника. Демо: [input] — имя нового чата.
+     * Облако: [input] — @username или email собеседника. Демо: [input] — имя нового чата.
      * Возвращает текст ошибки или null, если всё удалось.
      */
     suspend fun createChat(input: String): String? {
-        if (backend.isConfigured) return backend.startChatWithEmail(input)
+        if (backend.isConfigured) return backend.startChat(input)
         dao.insertChat(ChatEntity(title = input.trim(), lastTimestamp = System.currentTimeMillis()))
         return null
     }
@@ -62,14 +62,15 @@ class ChatRepository(
         openChatId.update { if (it == chatId) null else it }
     }
 
-    suspend fun send(chatId: Long, text: String) {
+    suspend fun send(chatId: Long, text: String, replyToId: Long? = null) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val chat = dao.getChat(chatId) ?: return
         if (chat.kind == ChatKind.CHANNEL) return
+        val reply = replyToId?.let { dao.getMessage(it) }
 
         if (chat.remoteId != null) {
-            backend.sendMessage(chat, clean)
+            backend.sendMessage(chat, clean, reply)
             return
         }
 
@@ -82,6 +83,8 @@ class ChatRepository(
                 timestamp = now,
                 isOutgoing = true,
                 isRead = isSaved,
+                replyAuthor = reply?.let { if (it.isOutgoing) "Вы" else chat.title },
+                replyText = reply?.text?.take(120),
             )
         )
         dao.updateLast(chatId, clean, now, 0)
@@ -90,6 +93,23 @@ class ChatRepository(
             scope.launch { botReply(chatId, clean) }
         }
     }
+
+    suspend fun editMessage(chatId: Long, messageId: Long, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val chat = dao.getChat(chatId) ?: return
+        val message = dao.getMessage(messageId) ?: return
+        backend.editMessage(chat, message, clean)
+    }
+
+    fun setTyping(chatId: Long) {
+        scope.launch {
+            val chat = dao.getChat(chatId) ?: return@launch
+            if (chat.remoteId != null) backend.setTyping(chat)
+        }
+    }
+
+    fun observePeer(chat: ChatEntity): Flow<PeerInfo> = backend.observePeer(chat)
 
     suspend fun deleteMessage(chatId: Long, messageId: Long) {
         val message = dao.getMessage(messageId) ?: return

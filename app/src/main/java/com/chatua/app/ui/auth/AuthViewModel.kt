@@ -22,10 +22,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _error.value = null
     }
 
-    fun submit(register: Boolean, name: String, email: String, password: String) {
+    fun submit(register: Boolean, name: String, username: String, email: String, password: String) {
         if (_busy.value) return
         if (register && name.isBlank()) {
             _error.value = "Введите имя"
+            return
+        }
+        if (register && username.isBlank()) {
+            _error.value = "Придумайте @username"
             return
         }
         if (email.isBlank() || password.isEmpty()) {
@@ -35,7 +39,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         _error.value = null
         viewModelScope.launch {
-            val result = if (register) backend.register(name, email, password)
+            val result = if (register) backend.register(name, username, email, password)
             else backend.signIn(email, password)
             _busy.value = false
             result.exceptionOrNull()?.let { _error.value = backend.errorText(it) }

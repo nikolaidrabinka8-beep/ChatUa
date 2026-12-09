@@ -145,7 +145,7 @@ fun ChatListScreen(
                     text = when {
                         syncError != null -> syncError.orEmpty()
                         query.isNotBlank() -> "Ничего не найдено"
-                        vm.isCloud -> "Чатов пока нет.\nНажмите ✏️ и введите email друга."
+                        vm.isCloud -> "Чатов пока нет.\nНажмите ✏️ и введите @username или email друга."
                         else -> "Чатов пока нет.\nНажмите ✏️, чтобы начать."
                     },
                     color = colors.meta,
@@ -298,9 +298,9 @@ private fun NewChatDialog(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
-                    label = { Text(if (cloud) "Email собеседника" else "Имя собеседника") },
+                    label = { Text(if (cloud) "@username или email" else "Имя собеседника") },
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = if (cloud) KeyboardType.Email else KeyboardType.Text
+                        keyboardType = KeyboardType.Text
                     ),
                 )
                 if (error != null) {
