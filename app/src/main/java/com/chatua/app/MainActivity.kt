@@ -1,5 +1,19 @@
 package com.chatua.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import com.chatua.app.push.AppState
+import com.chatua.app.push.ChatUaMessagingService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.drop
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,13 +38,56 @@ import com.chatua.app.ui.home.HomeScreen
 import com.chatua.app.ui.theme.ChatUaTheme
 
 class MainActivity : ComponentActivity() {
+    /** remoteId чата из уведомления, который нужно открыть. */
+    private val openRemoteChat = MutableStateFlow<String?>(null)
+
+    private val notifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onStart() {
+        super.onStart()
+        AppState.foreground = true
+    }
+
+    override fun onStop() {
+        AppState.foreground = false
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRemoteChat.value = intent.getStringExtra(ChatUaMessagingService.EXTRA_CHAT)
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.chatua.app.data.Locales.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        openRemoteChat.value = intent?.getStringExtra(ChatUaMessagingService.EXTRA_CHAT)
 
         val container = (application as ChatUaApp).container
         val settings = container.settings
         val backend = container.backend
+
+        // Смена языка в настройках — пересоздаём экран, чтобы подхватились новые строки.
+        lifecycleScope.launch { settings.language.drop(1).collect { recreate() } }
+
+        // Один раз после входа просим разрешение на уведомления (Android 13+).
+        lifecycleScope.launch {
+            backend.user.collect { user ->
+                val prefs = getSharedPreferences("chatua_prefs", MODE_PRIVATE)
+                if (user != null && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notif", false) &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    prefs.edit().putBoolean("asked_notif", true).apply()
+                    notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
 
         // «В сети»: отмечаемся при открытии, раз в минуту, и «был(а) в сети» при сворачивании.
         lifecycleScope.launch {
@@ -67,6 +124,17 @@ class MainActivity : ComponentActivity() {
                     UsernameScreen()
                 } else {
                     val nav = rememberNavController()
+                    val pending by openRemoteChat.collectAsStateWithLifecycle()
+                    LaunchedEffect(pending) {
+                        val remote = pending ?: return@LaunchedEffect
+                        val chat = withTimeoutOrNull(8_000) {
+                            container.repository.chats
+                                .mapNotNull { list -> list.firstOrNull { it.remoteId == remote } }
+                                .first()
+                        }
+                        openRemoteChat.value = null
+                        if (chat != null) nav.navigate("chat/${chat.id}") { launchSingleTop = true }
+                    }
                     NavHost(navController = nav, startDestination = "home") {
                         composable("home") {
                             HomeScreen(onOpenChat = { nav.navigate("chat/$it") })

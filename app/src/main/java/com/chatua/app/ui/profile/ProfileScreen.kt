@@ -1,5 +1,7 @@
 package com.chatua.app.ui.profile
 
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -66,7 +68,7 @@ fun ProfileScreen(
     val bio = profile?.bio.orEmpty()
 
     val share = {
-        val text = if (username != null) "Я в ChatUa: @$username" else "Я в ChatUa"
+        val text = if (username != null) context.getString(R.string.share_text, username) else context.getString(R.string.share_text_plain)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
@@ -88,7 +90,7 @@ fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Avatar(
-                    title = name.ifBlank { "Вы" },
+                    title = name.ifBlank { stringResource(R.string.you) },
                     seed = (cloudUser?.uid ?: "me").hashCode().toLong(),
                     kind = ChatKind.CONTACT,
                     size = 112.dp,
@@ -101,7 +103,7 @@ fun ProfileScreen(
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
-                    if (cloudUser != null) "в сети" else "демо-режим",
+                    stringResource(if (cloudUser != null) R.string.status_online else R.string.status_demo),
                     color = colors.accentText,
                     fontSize = 14.sp,
                 )
@@ -112,9 +114,9 @@ fun ProfileScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ActionTile(Icons.Filled.Edit, "Изменить", { showEdit = true }, Modifier.weight(1f))
-            ActionTile(Icons.Filled.Share, "Поделиться", share, Modifier.weight(1f))
-            ActionTile(Icons.Filled.Settings, "Настройки", onOpenSettings, Modifier.weight(1f))
+            ActionTile(Icons.Filled.Edit, stringResource(R.string.action_edit), { showEdit = true }, Modifier.weight(1f))
+            ActionTile(Icons.Filled.Share, stringResource(R.string.action_share), share, Modifier.weight(1f))
+            ActionTile(Icons.Filled.Settings, stringResource(R.string.tab_settings), onOpenSettings, Modifier.weight(1f))
         }
 
         Surface(
@@ -125,22 +127,22 @@ fun ProfileScreen(
         ) {
             Column {
                 cloudUser?.email?.takeIf { it.isNotBlank() }?.let {
-                    InfoRow(value = it, label = "Почта")
+                    InfoRow(value = it, label = stringResource(R.string.info_email))
                 }
                 if (cloudUser != null) {
                     HorizontalDivider(color = colors.meta.copy(alpha = 0.12f))
                     InfoRow(
-                        value = username?.let { "@$it" } ?: "Не задано",
-                        label = "Имя пользователя",
+                        value = username?.let { "@$it" } ?: stringResource(R.string.not_set),
+                        label = stringResource(R.string.field_username),
                         onClick = { showUsername = true },
                     )
                 }
                 if (bio.isNotBlank()) {
                     HorizontalDivider(color = colors.meta.copy(alpha = 0.12f))
-                    InfoRow(value = bio, label = "О себе")
+                    InfoRow(value = bio, label = stringResource(R.string.info_bio))
                 }
                 if (cloudUser == null) {
-                    InfoRow(value = name, label = "Имя")
+                    InfoRow(value = name, label = stringResource(R.string.field_name))
                 }
             }
         }

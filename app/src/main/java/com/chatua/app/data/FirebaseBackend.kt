@@ -1,5 +1,7 @@
 package com.chatua.app.data
 
+import com.google.firebase.messaging.FirebaseMessaging
+import com.chatua.app.R
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
@@ -46,10 +48,15 @@ data class CloudUser(val uid: String, val name: String, val email: String)
  *   chats/{chatId}/messages/{id}   — senderId, text, timestamp, edited, replyToId/replyAuthor/replyText
  */
 class FirebaseBackend(
-    context: Context,
+    private val context: Context,
     private val dao: ChatDao,
     private val scope: CoroutineScope,
+    private val settings: SettingsStore,
 ) {
+    /** Строка в выбранном пользователем языке. */
+    private fun s(@androidx.annotation.StringRes id: Int, vararg args: Any): String =
+        Locales.wrap(context).getString(id, *args)
+
     /** false, если рядом с проектом нет google-services.json — тогда работает демо-режим. */
     val isConfigured: Boolean = FirebaseApp.getApps(context).isNotEmpty()
 
@@ -115,13 +122,13 @@ class FirebaseBackend(
         val cleanName = name.trim()
         val cleanEmail = email.trim()
         val uname = Usernames.normalize(username)
-        Usernames.validate(uname)?.let { throw IllegalArgumentException(it) }
-        if (!isUsernameFree(uname)) throw IllegalArgumentException("Имя @$uname уже занято")
+        if (!Usernames.isValid(uname)) throw IllegalArgumentException(s(R.string.err_username_format))
+        if (!isUsernameFree(uname)) throw IllegalArgumentException(s(R.string.err_username_taken, uname))
 
         _registering.value = true
         try {
             val result = requireAuth().createUserWithEmailAndPassword(cleanEmail, password).await()
-            val created = result.user ?: error("Не удалось создать аккаунт")
+            val created = result.user ?: error(s(R.string.err_account_create))
             try {
                 created.updateProfile(
                     UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()
@@ -140,9 +147,9 @@ class FirebaseBackend(
 
     /** Меняет имя и «О себе». Возвращает текст ошибки или null. */
     suspend fun updateProfile(rawName: String, rawBio: String): String? {
-        val me = _user.value ?: return "Сначала войдите в аккаунт"
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
         val name = rawName.trim()
-        if (name.isEmpty()) return "Имя не может быть пустым"
+        if (name.isEmpty()) return s(R.string.err_name_empty)
         val bio = rawBio.trim().take(140)
         return try {
             withTimeout(15_000) {
@@ -167,14 +174,14 @@ class FirebaseBackend(
      * Резерв нового имени и освобождение старого проходят одной атомарной записью.
      */
     suspend fun setUsername(raw: String): String? {
-        val me = _user.value ?: return "Сначала войдите в аккаунт"
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
         val uname = Usernames.normalize(raw)
-        Usernames.validate(uname)?.let { return it }
+        if (!Usernames.isValid(uname)) return s(R.string.err_username_format)
         val old = _profile.value?.username?.takeIf { it.isNotBlank() }
         if (uname == old) return null
         return try {
             withTimeout(15_000) {
-                if (!isUsernameFree(uname)) return@withTimeout "Имя @$uname уже занято"
+                if (!isUsernameFree(uname)) return@withTimeout s(R.string.err_username_taken, uname)
                 claimUsername(me.uid, uname, old, me.name, me.email)
                 null
             }
@@ -204,14 +211,48 @@ class FirebaseBackend(
             batch.commit().await()
         } catch (e: FirebaseFirestoreException) {
             if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                throw IllegalStateException("Не удалось занять @$username: имя уже занято или не обновлены правила Firestore")
+                throw IllegalStateException(s(R.string.err_claim_failed, username))
             }
             throw e
         }
     }
 
     fun signOut() {
-        auth?.signOut()
+        val a = auth ?: return
+        val uid = _user.value?.uid
+        scope.launch {
+            // Пока мы ещё вошли, убираем токен устройства, чтобы чужие сообщения сюда не приходили.
+            try {
+                withTimeout(4_000) {
+                    if (uid != null) {
+                        val token = FirebaseMessaging.getInstance().token.await()
+                        requireDb().collection("users").document(uid)
+                            .collection("devices").document(token).delete().await()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            a.signOut()
+        }
+    }
+
+    // ---------- Push-уведомления ----------
+
+    /** Сохраняет токен этого устройства; Cloud Function шлёт push на все токены получателя. */
+    fun registerPushToken() {
+        if (!isConfigured || _user.value == null) return
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(it) }
+        }
+    }
+
+    fun onNewPushToken(token: String) = saveToken(token)
+
+    private fun saveToken(token: String) {
+        val me = _user.value ?: return
+        requireDb().collection("users").document(me.uid)
+            .collection("devices").document(token)
+            .set(mapOf("updatedAt" to FieldValue.serverTimestamp()))
     }
 
     private fun onAuthChanged(firebaseUser: FirebaseUser?) {
@@ -254,6 +295,7 @@ class FirebaseBackend(
     }
 
     private fun startSync(uid: String) {
+        registerPushToken()
         val gen = generation
         profileListener = requireDb().collection("users").document(uid)
             .addSnapshotListener { snapshot, error ->
@@ -268,8 +310,7 @@ class FirebaseBackend(
             .whereArrayContains("members", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    _syncError.value = "Нет доступа к Firestore: ${error.code.name}. " +
-                        "Проверьте правила базы (firestore.rules)."
+                    _syncError.value = s(R.string.err_firestore_access, error.code.name)
                     return@addSnapshotListener
                 }
                 _syncError.value = null
@@ -286,7 +327,7 @@ class FirebaseBackend(
             val members = (doc.get("members") as? List<*>)?.filterIsInstance<String>() ?: continue
             val peerUid = members.firstOrNull { it != uid } ?: uid
             val names = doc.get("memberNames") as? Map<*, *>
-            val title = (names?.get(peerUid) as? String).orEmpty().ifBlank { "Пользователь" }
+            val title = (names?.get(peerUid) as? String).orEmpty().ifBlank { s(R.string.default_user) }
 
             val readAt = doc.get("readAt") as? Map<*, *>
             val myRead = (readAt?.get(uid) as? Timestamp)?.toDate()?.time ?: 0L
@@ -391,9 +432,9 @@ class FirebaseBackend(
      * Возвращает текст ошибки или null.
      */
     suspend fun startChat(rawQuery: String): String? {
-        val me = _user.value ?: return "Сначала войдите в аккаунт"
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
         val query = rawQuery.trim()
-        if (query.isEmpty()) return "Введите @username или email"
+        if (query.isEmpty()) return s(R.string.err_enter_query)
         return try {
             withTimeout(15_000) {
                 val firestore = requireDb()
@@ -404,19 +445,19 @@ class FirebaseBackend(
                     val found = firestore.collection("users")
                         .whereEqualTo("emailLower", query.lowercase()).limit(1).get().await()
                     val peer = found.documents.firstOrNull()
-                        ?: return@withTimeout "Пользователь с таким email не найден"
+                        ?: return@withTimeout s(R.string.err_email_not_found)
                     peerUid = peer.id
                     peerName = peer.getString("name").orEmpty()
                 } else {
                     val uname = Usernames.normalize(query)
-                    Usernames.validate(uname)?.let { return@withTimeout "Не похоже на @username: $it" }
+                    if (!Usernames.isValid(uname)) return@withTimeout s(R.string.err_not_username, s(R.string.err_username_format))
                     val reserved = firestore.collection("usernames").document(uname).get().await()
                     peerUid = reserved.getString("uid")
-                        ?: return@withTimeout "Пользователь @$uname не найден"
+                        ?: return@withTimeout s(R.string.err_username_not_found, uname)
                     peerName = firestore.collection("users").document(peerUid).get().await()
                         .getString("name").orEmpty()
                 }
-                if (peerUid == me.uid) return@withTimeout "Это вы сами"
+                if (peerUid == me.uid) return@withTimeout s(R.string.err_self)
 
                 val members = listOf(me.uid, peerUid).sorted()
                 firestore.collection("chats").document(members.joinToString("_")).set(
@@ -424,7 +465,7 @@ class FirebaseBackend(
                         "members" to members,
                         "memberNames" to mapOf(
                             me.uid to me.name,
-                            peerUid to peerName.ifBlank { "Пользователь" },
+                            peerUid to peerName.ifBlank { s(R.string.default_user) },
                         ),
                         "createdAt" to FieldValue.serverTimestamp(),
                     ),
@@ -493,6 +534,7 @@ class FirebaseBackend(
 
     /** «Печатает…»: пишем в чат момент последнего нажатия клавиши. */
     fun setTyping(chat: ChatEntity) {
+        if (!settings.showTyping.value) return
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         requireDb().collection("chats").document(remoteChat)
@@ -503,11 +545,19 @@ class FirebaseBackend(
     fun setPresence(online: Boolean) {
         val me = _user.value ?: return
         if (!isConfigured) return
-        requireDb().collection("users").document(me.uid).set(
-            mapOf("online" to online, "lastSeen" to FieldValue.serverTimestamp()),
-            SetOptions.merge(),
-        )
+        val data: Map<String, Any> = if (online && settings.showOnline.value) {
+            mapOf("online" to true, "lastSeen" to FieldValue.serverTimestamp())
+        } else if (settings.showOnline.value) {
+            mapOf("online" to false, "lastSeen" to FieldValue.serverTimestamp())
+        } else {
+            // Скрыто в настройках конфиденциальности: ни «в сети», ни «был(а)».
+            mapOf("online" to false, "lastSeen" to FieldValue.delete())
+        }
+        requireDb().collection("users").document(me.uid).set(data, SetOptions.merge())
     }
+
+    /** Применить смену настройки «Статус в сети» сразу, не дожидаясь следующего пульса. */
+    fun refreshPresence() = setPresence(true)
 
     /** Живые данные о собеседнике: профиль, присутствие и набор текста. */
     fun observePeer(chat: ChatEntity): Flow<PeerInfo> = callbackFlow {
@@ -563,27 +613,28 @@ class FirebaseBackend(
         val readAt = maxOf(System.currentTimeMillis(), latest)
         dao.setReadAt(chat.id, readAt)
         dao.recomputeUnread(chat.id)
+        if (!settings.sendReadReceipts.value) return
         requireDb().collection("chats").document(remoteChat)
             .update(FieldPath.of("readAt", me.uid), FieldValue.serverTimestamp())
     }
 
     fun errorText(e: Throwable): String = when {
-        e is FirebaseNetworkException -> "Нет соединения с интернетом"
+        e is FirebaseNetworkException -> s(R.string.err_network)
         e is FirebaseAuthException -> when (e.errorCode) {
-            "ERROR_INVALID_EMAIL" -> "Некорректный email"
+            "ERROR_INVALID_EMAIL" -> s(R.string.err_invalid_email)
             "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND" ->
-                "Неверный email или пароль"
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "Этот email уже зарегистрирован"
-            "ERROR_WEAK_PASSWORD" -> "Пароль слишком простой (минимум 6 символов)"
-            "ERROR_OPERATION_NOT_ALLOWED" -> "В Firebase не включён вход по email и паролю"
-            else -> e.message ?: "Ошибка входа"
+                s(R.string.err_wrong_credentials)
+            "ERROR_EMAIL_ALREADY_IN_USE" -> s(R.string.err_email_in_use)
+            "ERROR_WEAK_PASSWORD" -> s(R.string.err_weak_password)
+            "ERROR_OPERATION_NOT_ALLOWED" -> s(R.string.err_op_not_allowed)
+            else -> e.message ?: s(R.string.err_login_generic)
         }
         e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-            "Нет доступа к базе: опубликуйте актуальные правила из firestore.rules"
-        e is kotlinx.coroutines.TimeoutCancellationException -> "Сервер не отвечает, попробуйте позже"
-        else -> e.message ?: "Неизвестная ошибка"
+            s(R.string.err_permission)
+        e is kotlinx.coroutines.TimeoutCancellationException -> s(R.string.err_timeout)
+        else -> e.message ?: s(R.string.err_unknown)
     }
 
-    private fun requireAuth() = auth ?: error("Firebase не настроен")
-    private fun requireDb() = db ?: error("Firebase не настроен")
+    private fun requireAuth() = auth ?: error("Firebase is not configured")
+    private fun requireDb() = db ?: error("Firebase is not configured")
 }

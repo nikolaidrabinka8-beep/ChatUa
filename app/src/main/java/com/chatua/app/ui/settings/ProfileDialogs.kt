@@ -1,5 +1,7 @@
 package com.chatua.app.ui.settings
 
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,13 +34,13 @@ fun EditProfileDialog(
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Изменить профиль") },
+        title = { Text(stringResource(R.string.edit_profile)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = nameValue,
                     onValueChange = { nameValue = it; error = null },
-                    label = { Text("Имя") },
+                    label = { Text(stringResource(R.string.field_name)) },
                     singleLine = true,
                 )
                 if (showBio) {
@@ -46,7 +48,7 @@ fun EditProfileDialog(
                     OutlinedTextField(
                         value = bioValue,
                         onValueChange = { bioValue = it.take(140); error = null },
-                        label = { Text("О себе") },
+                        label = { Text(stringResource(R.string.info_bio)) },
                         supportingText = { Text("${bioValue.length}/140") },
                         maxLines = 3,
                     )
@@ -65,9 +67,9 @@ fun EditProfileDialog(
             TextButton(
                 onClick = { onSave(nameValue, bioValue) { error = it } },
                 enabled = nameValue.isNotBlank(),
-            ) { Text("Сохранить") }
+            ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -81,7 +83,7 @@ fun ChangeUsernameDialog(
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Имя пользователя") },
+        title = { Text(stringResource(R.string.field_username)) },
         text = {
             Column {
                 OutlinedTextField(
@@ -89,7 +91,7 @@ fun ChangeUsernameDialog(
                     onValueChange = { value = it.removePrefix("@"); error = null },
                     prefix = { Text("@") },
                     singleLine = true,
-                    supportingText = { Text("Латиница, цифры и _, от 5 символов") },
+                    supportingText = { Text(stringResource(R.string.username_hint)) },
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             }
@@ -98,8 +100,8 @@ fun ChangeUsernameDialog(
             TextButton(
                 onClick = { onSave(value) { error = it } },
                 enabled = value.isNotBlank(),
-            ) { Text("Сохранить") }
+            ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

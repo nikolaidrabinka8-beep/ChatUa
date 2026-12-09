@@ -1,5 +1,8 @@
 package com.chatua.app.ui.contacts
 
+import com.chatua.app.ui.displayTitle
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +62,7 @@ fun ContactsScreen(
         containerColor = colors.screen,
         topBar = {
             TopAppBar(
-                title = { Text("Контакты", fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.tab_contacts), fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.appBar,
                     titleContentColor = colors.onAppBar,
@@ -91,11 +94,11 @@ fun ContactsScreen(
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(
-                            if (vm.isCloud) "Найти по @username или email" else "Добавить собеседника",
+                            stringResource(if (vm.isCloud) R.string.contacts_find else R.string.contacts_add_demo),
                             fontWeight = FontWeight.Medium,
                             color = colors.accentText,
                         )
-                        Text("Откроется новый чат", color = colors.meta, fontSize = 13.sp)
+                        Text(stringResource(R.string.contacts_new_chat_hint), color = colors.meta, fontSize = 13.sp)
                     }
                 }
             }
@@ -103,7 +106,7 @@ fun ContactsScreen(
             if (contacts.isEmpty()) {
                 item {
                     Text(
-                        "Здесь появятся люди, с которыми вы переписываетесь.",
+                        stringResource(R.string.contacts_empty),
                         color = colors.meta,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -132,8 +135,8 @@ fun ContactsScreen(
                         Avatar(chat.title, chat.id, chat.kind, size = 46.dp)
                         Spacer(Modifier.width(14.dp))
                         Column {
-                            Text(chat.title, fontWeight = FontWeight.Medium, fontSize = 16.sp)
-                            Text("Написать сообщение", color = colors.meta, fontSize = 13.sp)
+                            Text(chat.displayTitle(), fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                            Text(stringResource(R.string.contacts_write), color = colors.meta, fontSize = 13.sp)
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 package com.chatua.app.ui.auth
 
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +87,7 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
             Spacer(Modifier.height(16.dp))
             Text("ChatUa", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (register) "Создайте аккаунт" else "Войдите в аккаунт",
+                stringResource(if (register) R.string.auth_create else R.string.auth_signin),
                 color = colors.meta,
                 modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
             )
@@ -94,7 +96,7 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; vm.clearError() },
-                    label = { Text("Имя") },
+                    label = { Text(stringResource(R.string.field_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -102,9 +104,9 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it.removePrefix("@"); vm.clearError() },
-                    label = { Text("Имя пользователя") },
+                    label = { Text(stringResource(R.string.field_username)) },
                     prefix = { Text("@") },
-                    supportingText = { Text("Латиница, цифры и _, от 5 символов. По нему вас смогут найти.") },
+                    supportingText = { Text(stringResource(R.string.username_hint_long)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -122,7 +124,7 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it; vm.clearError() },
-                label = { Text("Пароль") },
+                label = { Text(stringResource(R.string.field_password)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -151,11 +153,11 @@ fun AuthScreen(vm: AuthViewModel = viewModel()) {
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                 } else {
-                    Text(if (register) "Зарегистрироваться" else "Войти")
+                    Text(stringResource(if (register) R.string.btn_register else R.string.btn_login))
                 }
             }
             TextButton(onClick = { register = !register; vm.clearError() }) {
-                Text(if (register) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться")
+                Text(stringResource(if (register) R.string.switch_to_login else R.string.switch_to_register))
             }
         }
     }

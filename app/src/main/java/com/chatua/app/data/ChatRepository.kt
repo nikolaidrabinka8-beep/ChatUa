@@ -1,5 +1,7 @@
 package com.chatua.app.data
 
+import android.content.Context
+import com.chatua.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,10 +19,13 @@ import kotlin.random.Random
  * с Firestore. Если нет — работает локальный демо-режим с ботами.
  */
 class ChatRepository(
+    private val context: Context,
     private val dao: ChatDao,
     private val scope: CoroutineScope,
     private val backend: FirebaseBackend,
 ) {
+    private fun text(@androidx.annotation.StringRes id: Int) = Locales.wrap(context).getString(id)
+
     val chats: Flow<List<ChatEntity>> = dao.observeChats()
 
     val isCloud: Boolean get() = backend.isConfigured
@@ -83,7 +88,7 @@ class ChatRepository(
                 timestamp = now,
                 isOutgoing = true,
                 isRead = isSaved,
-                replyAuthor = reply?.let { if (it.isOutgoing) "Вы" else chat.title },
+                replyAuthor = reply?.let { if (it.isOutgoing) text(R.string.you) else chat.title },
                 replyText = reply?.text?.take(120),
             )
         )
@@ -130,7 +135,7 @@ class ChatRepository(
         // Чат могли удалить, пока бот «печатал».
         if (dao.getChat(chatId) == null) return
 
-        val reply = BotBrain.reply(incomingText)
+        val reply = BotBrain.reply(context, incomingText)
         val now = System.currentTimeMillis()
         dao.insertMessage(
             MessageEntity(chatId = chatId, text = reply, timestamp = now, isOutgoing = false)
@@ -146,18 +151,18 @@ class ChatRepository(
         val minute = 60_000L
 
         val saved = dao.insertChat(
-            ChatEntity(title = "Избранное", kind = ChatKind.SAVED, isPinned = true)
+            ChatEntity(title = "Saved Messages", kind = ChatKind.SAVED, isPinned = true)
         )
-        addSeedMessage(saved, "Здесь можно сохранять заметки для себя ✍️", now - 50 * minute, outgoing = true)
+        addSeedMessage(saved, text(R.string.seed_saved), now - 50 * minute, outgoing = true)
 
         val news = dao.insertChat(
-            ChatEntity(title = "Новости ChatUa", kind = ChatKind.CHANNEL, isPinned = true)
+            ChatEntity(title = "ChatUa News", kind = ChatKind.CHANNEL, isPinned = true)
         )
-        addSeedMessage(news, "Добро пожаловать в ChatUa! 🇺🇦", now - 40 * minute)
-        addSeedMessage(news, "Это канал: писать в нём могут только администраторы.", now - 39 * minute, unread = 1)
+        addSeedMessage(news, text(R.string.seed_news_1), now - 40 * minute)
+        addSeedMessage(news, text(R.string.seed_news_2), now - 39 * minute, unread = 1)
 
         val bot = dao.insertChat(ChatEntity(title = "ChatUa Bot"))
-        addSeedMessage(bot, "Привет! Напиши мне что-нибудь или отправь /help.", now - 5 * minute, unread = 1)
+        addSeedMessage(bot, text(R.string.seed_bot), now - 5 * minute, unread = 1)
 
         settings.seeded = true
     }

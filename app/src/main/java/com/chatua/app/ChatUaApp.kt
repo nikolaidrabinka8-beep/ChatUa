@@ -30,8 +30,8 @@ class AppContainer(context: Context) {
         .build()
 
     val settings = SettingsStore(context)
-    val backend = FirebaseBackend(context, database.chatDao(), scope)
-    val repository = ChatRepository(database.chatDao(), scope, backend)
+    val backend = FirebaseBackend(context, database.chatDao(), scope, settings)
+    val repository = ChatRepository(context, database.chatDao(), scope, backend)
 
     init {
         scope.launch { repository.seedIfNeeded(settings) }

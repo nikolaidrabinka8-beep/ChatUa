@@ -1,6 +1,16 @@
 package com.chatua.app.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.material3.Switch
+import androidx.compose.ui.res.stringResource
+import com.chatua.app.R
+import com.chatua.app.data.Locales
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,16 +86,34 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var privacyOpen by rememberSaveable { mutableStateOf(false) }
+    var notifOpen by rememberSaveable { mutableStateOf(false) }
+    var languageOpen by rememberSaveable { mutableStateOf(false) }
+    val language by vm.language.collectAsStateWithLifecycle()
+    val showOnline by vm.showOnline.collectAsStateWithLifecycle()
+    val showTyping by vm.showTyping.collectAsStateWithLifecycle()
+    val sendRead by vm.sendReadReceipts.collectAsStateWithLifecycle()
+    val notifEnabled by vm.notificationsEnabled.collectAsStateWithLifecycle()
+    val notifPreview by vm.notificationPreview.collectAsStateWithLifecycle()
+    var permissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionGranted = it
+    }
 
-    val name = cloudUser?.name ?: localName
+    val name = (cloudUser?.name ?: localName).ifBlank { stringResource(R.string.you) }
     val username = profile?.username?.takeIf { it.isNotBlank() }
-    val soon = { Toast.makeText(context, "Скоро будет доступно", Toast.LENGTH_SHORT).show() }
-
+    
     Scaffold(
         containerColor = colors.screen,
         topBar = {
             TopAppBar(
-                title = { Text("Настройки", fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.tab_settings), fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.appBar,
                     titleContentColor = colors.onAppBar,
@@ -105,7 +133,7 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                 SettingsRow(
                     icon = Icons.Filled.Person,
                     tint = Color(0xFF4C9BF5),
-                    title = "Аккаунт",
+                    title = stringResource(R.string.set_account),
                     subtitle = listOfNotNull(
                         username?.let { "@$it" },
                         cloudUser?.email,
@@ -115,8 +143,8 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                 SettingsRow(
                     icon = Icons.Filled.Palette,
                     tint = Color(0xFFF59E42),
-                    title = "Оформление",
-                    subtitle = "Тема, цвет акцента",
+                    title = stringResource(R.string.set_appearance),
+                    subtitle = stringResource(R.string.set_appearance_sub),
                     onClick = { appearanceOpen = !appearanceOpen },
                 )
                 if (appearanceOpen) {
@@ -130,39 +158,75 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                 SettingsRow(
                     icon = Icons.Filled.Notifications,
                     tint = Color(0xFFEF5B6B),
-                    title = "Уведомления",
-                    subtitle = "Скоро",
-                    onClick = soon,
+                    title = stringResource(R.string.set_notifications),
+                    subtitle = null,
+                    onClick = { notifOpen = !notifOpen },
                 )
+                if (notifOpen) {
+                    Column(Modifier.padding(start = 70.dp, end = 16.dp, bottom = 8.dp)) {
+                        SwitchLine(stringResource(R.string.notif_enable), notifEnabled, vm::setNotificationsEnabled)
+                        SwitchLine(stringResource(R.string.notif_preview), notifPreview, vm::setNotificationPreview)
+                        if (!permissionGranted && Build.VERSION.SDK_INT >= 33) {
+                            Text(stringResource(R.string.notif_permission), fontSize = 13.sp, color = colors.meta)
+                            TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                Text(stringResource(R.string.notif_allow))
+                            }
+                        }
+                    }
+                }
                 SettingsRow(
                     icon = Icons.Filled.Lock,
                     tint = Color(0xFF4CC38A),
-                    title = "Конфиденциальность",
-                    subtitle = "Скоро",
-                    onClick = soon,
+                    title = stringResource(R.string.set_privacy),
+                    subtitle = null,
+                    onClick = { privacyOpen = !privacyOpen },
                 )
+                if (privacyOpen) {
+                    Column(Modifier.padding(start = 70.dp, end = 16.dp, bottom = 8.dp)) {
+                        SwitchLine(stringResource(R.string.priv_last_seen), showOnline, vm::setShowOnline, stringResource(R.string.priv_last_seen_desc))
+                        SwitchLine(stringResource(R.string.priv_typing), showTyping, vm::setShowTyping, stringResource(R.string.priv_typing_desc))
+                        SwitchLine(stringResource(R.string.priv_read), sendRead, vm::setSendReadReceipts, stringResource(R.string.priv_read_desc))
+                    }
+                }
                 SettingsRow(
                     icon = Icons.Filled.Language,
                     tint = Color(0xFF9B7BEF),
-                    title = "Язык",
-                    subtitle = "Русский",
-                    onClick = soon,
+                    title = stringResource(R.string.set_language),
+                    subtitle = stringResource(if (language == Locales.EN) R.string.lang_en else R.string.lang_uk),
+                    onClick = { languageOpen = !languageOpen },
                 )
+                if (languageOpen) {
+                    Column(Modifier.padding(start = 70.dp, end = 16.dp, bottom = 8.dp)) {
+                        listOf(Locales.UK to R.string.lang_uk, Locales.EN to R.string.lang_en).forEach { (code, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(selected = language == code, onClick = { vm.setLanguage(code) }, role = Role.RadioButton)
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = language == code, onClick = null)
+                                Spacer(Modifier.width(10.dp))
+                                Text(stringResource(label), fontSize = 15.sp)
+                            }
+                        }
+                    }
+                }
             }
 
             SettingsCard {
                 SettingsRow(
                     icon = Icons.Filled.Info,
                     tint = Color(0xFF3FB8C9),
-                    title = "О ChatUa",
-                    subtitle = "Версия 1.2",
+                    title = stringResource(R.string.set_about),
+                    subtitle = stringResource(R.string.about_version),
                     onClick = { showAbout = true },
                 )
                 if (cloudUser != null) {
                     SettingsRow(
                         icon = Icons.Filled.Logout,
                         tint = Color(0xFFE5484D),
-                        title = "Выйти из аккаунта",
+                        title = stringResource(R.string.sign_out),
                         subtitle = null,
                         titleColor = Color(0xFFE5484D),
                         onClick = vm::signOut,
@@ -191,12 +255,9 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
             onDismissRequest = { showAbout = false },
             title = { Text("ChatUa") },
             text = {
-                Text(
-                    if (cloudUser != null) "Мессенджер с синхронизацией через Firebase. Версия 1.2."
-                    else "Демо-режим: сообщения хранятся только на этом устройстве. Версия 1.2."
-                )
+                Text(stringResource(if (cloudUser != null) R.string.about_text_cloud else R.string.about_text_demo))
             },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Закрыть") } },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 }
@@ -259,8 +320,8 @@ private fun AppearanceBlock(
 ) {
     val colors = LocalChatColors.current
     Column(Modifier.padding(start = 70.dp, end = 16.dp, bottom = 8.dp)) {
-        Text("Тема", color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        listOf("Как в системе", "Светлая («Колос»)", "Тёмная («Ночь»)").forEachIndexed { index, label ->
+        Text(stringResource(R.string.theme), color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { index, labelRes ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -270,11 +331,11 @@ private fun AppearanceBlock(
             ) {
                 RadioButton(selected = mode == index, onClick = null)
                 Spacer(Modifier.width(10.dp))
-                Text(label, fontSize = 15.sp)
+                Text(stringResource(labelRes), fontSize = 15.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Цвет акцента", color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.accent_color), color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Accents.forEachIndexed { index, item ->
@@ -287,16 +348,34 @@ private fun AppearanceBlock(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (index == accent) {
-                        Icon(Icons.Filled.Check, contentDescription = item.name, tint = item.onColor)
+                        Icon(Icons.Filled.Check, contentDescription = stringResource(item.nameRes), tint = item.onColor)
                     }
                 }
             }
         }
         Text(
-            Accents[accent.coerceIn(0, Accents.lastIndex)].name,
+            stringResource(Accents[accent.coerceIn(0, Accents.lastIndex)].nameRes),
             color = colors.meta,
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+@Composable
+private fun SwitchLine(title: String, checked: Boolean, onChange: (Boolean) -> Unit, desc: String? = null) {
+    val colors = LocalChatColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp)
+            if (desc != null) Text(desc, fontSize = 12.sp, color = colors.meta)
+        }
+        Spacer(Modifier.width(10.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

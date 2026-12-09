@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Простые настройки приложения в SharedPreferences. */
-class SettingsStore(context: Context) {
+class SettingsStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("chatua_prefs", Context.MODE_PRIVATE)
 
     /** 0 — как в системе, 1 — светлая, 2 — тёмная. */
@@ -20,6 +20,41 @@ class SettingsStore(context: Context) {
     fun setAccent(index: Int) {
         prefs.edit().putInt(KEY_ACCENT, index).apply()
         _accent.value = index
+    }
+
+    /** Язык интерфейса: "uk" или "en". */
+    private val _language = MutableStateFlow(Locales.code(context))
+    val language: StateFlow<String> = _language.asStateFlow()
+
+    fun setLanguage(code: String) {
+        Locales.save(context, code)
+        _language.value = code
+    }
+
+    // Конфиденциальность: что о вас видят собеседники.
+    private val _showOnline = MutableStateFlow(prefs.getBoolean(KEY_SHOW_ONLINE, true))
+    val showOnline: StateFlow<Boolean> = _showOnline.asStateFlow()
+    private val _showTyping = MutableStateFlow(prefs.getBoolean(KEY_SHOW_TYPING, true))
+    val showTyping: StateFlow<Boolean> = _showTyping.asStateFlow()
+    private val _sendReadReceipts = MutableStateFlow(prefs.getBoolean(KEY_SEND_READ, true))
+    val sendReadReceipts: StateFlow<Boolean> = _sendReadReceipts.asStateFlow()
+
+    fun setShowOnline(value: Boolean) = putBoolean(KEY_SHOW_ONLINE, value, _showOnline)
+    fun setShowTyping(value: Boolean) = putBoolean(KEY_SHOW_TYPING, value, _showTyping)
+    fun setSendReadReceipts(value: Boolean) = putBoolean(KEY_SEND_READ, value, _sendReadReceipts)
+
+    // Уведомления.
+    private val _notificationsEnabled = MutableStateFlow(prefs.getBoolean(KEY_NOTIFY, true))
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+    private val _notificationPreview = MutableStateFlow(prefs.getBoolean(KEY_PREVIEW, true))
+    val notificationPreview: StateFlow<Boolean> = _notificationPreview.asStateFlow()
+
+    fun setNotificationsEnabled(value: Boolean) = putBoolean(KEY_NOTIFY, value, _notificationsEnabled)
+    fun setNotificationPreview(value: Boolean) = putBoolean(KEY_PREVIEW, value, _notificationPreview)
+
+    private fun putBoolean(key: String, value: Boolean, flow: MutableStateFlow<Boolean>) {
+        prefs.edit().putBoolean(key, value).apply()
+        flow.value = value
     }
 
     private val _userName = MutableStateFlow(prefs.getString(KEY_NAME, DEFAULT_NAME) ?: DEFAULT_NAME)
@@ -43,9 +78,14 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_SHOW_ONLINE = "show_online"
+        const val KEY_SHOW_TYPING = "show_typing"
+        const val KEY_SEND_READ = "send_read"
+        const val KEY_NOTIFY = "notify"
+        const val KEY_PREVIEW = "notify_preview"
         const val KEY_ACCENT = "accent"
         const val KEY_NAME = "name"
         const val KEY_SEEDED = "seeded"
-        const val DEFAULT_NAME = "Вы"
+        const val DEFAULT_NAME = ""
     }
 }

@@ -6,10 +6,7 @@ object Usernames {
 
     fun normalize(raw: String): String = raw.trim().removePrefix("@").lowercase()
 
-    /** Возвращает текст ошибки или null, если имя подходит. */
-    fun validate(username: String): String? =
-        if (pattern.matches(username)) null
-        else "Имя пользователя: 5–32 символа, латиница, цифры и «_», начинается с буквы"
+    fun isValid(username: String): Boolean = pattern.matches(username)
 }
 
 /** Мой профиль в облаке. */

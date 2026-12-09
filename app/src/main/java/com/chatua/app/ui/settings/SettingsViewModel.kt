@@ -1,5 +1,7 @@
 package com.chatua.app.ui.settings
 
+import com.chatua.app.data.Locales
+import com.chatua.app.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +16,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val themeMode = settings.themeMode
     val accent = settings.accent
     val userName = settings.userName
+    val language = settings.language
+    val showOnline = settings.showOnline
+    val showTyping = settings.showTyping
+    val sendReadReceipts = settings.sendReadReceipts
+    val notificationsEnabled = settings.notificationsEnabled
+    val notificationPreview = settings.notificationPreview
+
+    fun setLanguage(code: String) = settings.setLanguage(code)
+    fun setShowOnline(v: Boolean) {
+        settings.setShowOnline(v)
+        container.backend.refreshPresence()
+    }
+    fun setShowTyping(v: Boolean) = settings.setShowTyping(v)
+    fun setSendReadReceipts(v: Boolean) = settings.setSendReadReceipts(v)
+    fun setNotificationsEnabled(v: Boolean) = settings.setNotificationsEnabled(v)
+    fun setNotificationPreview(v: Boolean) = settings.setNotificationPreview(v)
 
     /** Вошедший пользователь Firebase; null — демо-режим. */
     val cloudUser = container.backend.user
@@ -34,7 +52,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Меняет имя и «О себе». В демо-режиме — только локальное имя. */
     fun saveProfile(name: String, bio: String, onDone: (String?) -> Unit) {
         if (!container.backend.isConfigured) {
-            if (name.isBlank()) onDone("Имя не может быть пустым") else {
+            if (name.isBlank()) onDone(Locales.wrap(getApplication()).getString(R.string.err_name_empty)) else {
                 settings.setUserName(name.trim())
                 onDone(null)
             }

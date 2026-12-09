@@ -13,6 +13,11 @@ service cloud.firestore {
             || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
     }
 
+    // Токены устройств для push: видит и меняет только владелец (читает их Cloud Function с правами админа).
+    match /users/{uid}/devices/{token} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Резерв @username. Читать можно без входа (проверка занятости при регистрации),
     // создать — только на себя; чужое имя перезаписать нельзя (update запрещён).
     match /usernames/{name} {

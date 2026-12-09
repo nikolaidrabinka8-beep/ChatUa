@@ -1,5 +1,9 @@
 package com.chatua.app.ui.chat
 
+import com.chatua.app.ui.displayTitle
+import android.content.Context
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -105,10 +109,10 @@ private val emojis = listOf(
     "🖤", "💔", "🔥", "✨", "🎉", "🎂", "🎁", "🌹", "☀️", "🌈", "⭐", "🇺🇦",
 )
 
-private fun statusLine(status: PeerStatus): String {
+private fun statusLine(context: Context, status: PeerStatus): String {
     val presence = when {
-        status.online -> "в сети"
-        status.lastSeen > 0 -> "был(а) в сети ${formatLastSeen(status.lastSeen)}"
+        status.online -> context.getString(R.string.status_online)
+        status.lastSeen > 0 -> context.getString(R.string.status_last_seen, formatLastSeen(context, status.lastSeen))
         else -> ""
     }
     val username = status.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
@@ -164,12 +168,12 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
     val current = chat
     val cloud = current?.remoteId != null
     val subtitle = when {
-        cloud && status.typing -> "печатает…"
-        !cloud && botTyping -> "печатает…"
-        cloud -> statusLine(status)
-        current?.kind == ChatKind.CHANNEL -> "канал"
-        current?.kind == ChatKind.SAVED -> "заметки"
-        else -> "в сети"
+        cloud && status.typing -> context.getString(R.string.status_typing)
+        !cloud && botTyping -> context.getString(R.string.status_typing)
+        cloud -> statusLine(context, status)
+        current?.kind == ChatKind.CHANNEL -> context.getString(R.string.status_channel)
+        current?.kind == ChatKind.SAVED -> context.getString(R.string.status_notes)
+        else -> context.getString(R.string.status_online)
     }
 
     Scaffold(
@@ -183,7 +187,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 title = {
@@ -193,7 +197,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                         }
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(current?.title.orEmpty(), fontSize = 17.sp, maxLines = 1)
+                            Text(current?.displayTitle().orEmpty(), fontSize = 17.sp, maxLines = 1)
                             if (subtitle.isNotEmpty()) Text(
                                 subtitle,
                                 fontSize = 12.sp,
@@ -210,7 +214,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
             if (current?.kind == ChatKind.CHANNEL) {
                 Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Писать в канале могут только администраторы",
+                        stringResource(R.string.channel_readonly),
                         color = colors.meta,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -226,7 +230,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                     val replyTarget = replyTo
                     if (editTarget != null) {
                         ComposerBanner(
-                            title = "Редактирование",
+                            title = stringResource(R.string.editing),
                             text = editTarget.text,
                             onClose = {
                                 editing = null
@@ -235,7 +239,10 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                         )
                     } else if (replyTarget != null) {
                         ComposerBanner(
-                            title = "Ответ: " + if (replyTarget.isOutgoing) "Вы" else current?.title.orEmpty(),
+                            title = stringResource(
+                                R.string.reply_to,
+                                if (replyTarget.isOutgoing) stringResource(R.string.you) else current?.displayTitle().orEmpty(),
+                            ),
                             text = replyTarget.text,
                             onClose = { replyTo = null },
                         )
@@ -252,7 +259,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                             editing = null
                             replyTo = null
                         },
-                        onSoon = { Toast.makeText(context, "Скоро будет доступно", Toast.LENGTH_SHORT).show() },
+                        onSoon = { Toast.makeText(context, context.getString(R.string.soon), Toast.LENGTH_SHORT).show() },
                     )
                     if (showEmoji) {
                         EmojiPanel(onPick = { input += it })
@@ -270,7 +277,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
             ) {
                 items(rows, key = { it.key }) { row ->
                     when (row) {
-                        is ChatRow.Day -> DayChip(formatDayLabel(row.epochDay))
+                        is ChatRow.Day -> DayChip(formatDayLabel(context, row.epochDay))
                         is ChatRow.Msg -> {
                             val message = row.message
                             MessageBubble(
@@ -405,7 +412,7 @@ private fun MessageBubble(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = (if (message.edited) "изм. " else "") + formatMessageTime(message.timestamp),
+                            text = (if (message.edited) stringResource(R.string.edited_prefix) else "") + formatMessageTime(message.timestamp),
                             fontSize = 11.sp,
                             color = timeColor,
                         )
@@ -424,14 +431,14 @@ private fun MessageBubble(
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Ответить") },
+                    text = { Text(stringResource(R.string.menu_reply)) },
                     onClick = {
                         onReply()
                         menu = false
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Копировать") },
+                    text = { Text(stringResource(R.string.menu_copy)) },
                     onClick = {
                         clipboard.setText(AnnotatedString(message.text))
                         menu = false
@@ -439,7 +446,7 @@ private fun MessageBubble(
                 )
                 if (canEdit) {
                     DropdownMenuItem(
-                        text = { Text("Изменить") },
+                        text = { Text(stringResource(R.string.menu_edit)) },
                         onClick = {
                             onEdit()
                             menu = false
@@ -449,7 +456,7 @@ private fun MessageBubble(
                 // Чужие сообщения в облачном чате удалить нельзя (правила Firestore).
                 if (message.isOutgoing || message.remoteId == null) {
                     DropdownMenuItem(
-                        text = { Text("Удалить") },
+                        text = { Text(stringResource(R.string.menu_delete)) },
                         onClick = {
                             onDelete()
                             menu = false
@@ -481,7 +488,7 @@ private fun ComposerBanner(title: String, text: String, onClose: () -> Unit) {
                 Text(text, color = colors.meta, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = "Отмена", tint = colors.meta)
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel), tint = colors.meta)
             }
         }
     }
@@ -529,13 +536,13 @@ private fun InputBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onEmoji) {
-                Icon(Icons.Filled.EmojiEmotions, contentDescription = "Эмодзи", tint = colors.meta)
+                Icon(Icons.Filled.EmojiEmotions, contentDescription = stringResource(R.string.emoji), tint = colors.meta)
             }
             TextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Сообщение", color = colors.meta) },
+                placeholder = { Text(stringResource(R.string.message_hint), color = colors.meta) },
                 maxLines = 5,
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
@@ -545,19 +552,19 @@ private fun InputBar(
                 ),
             )
             IconButton(onClick = onSoon) {
-                Icon(Icons.Filled.AttachFile, contentDescription = "Прикрепить", tint = colors.meta)
+                Icon(Icons.Filled.AttachFile, contentDescription = stringResource(R.string.attach), tint = colors.meta)
             }
             if (value.isNotBlank()) {
                 IconButton(onClick = onSend) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Отправить",
+                        contentDescription = stringResource(R.string.send),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
             } else {
                 IconButton(onClick = onSoon) {
-                    Icon(Icons.Filled.Mic, contentDescription = "Голосовое", tint = colors.meta)
+                    Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.voice), tint = colors.meta)
                 }
             }
         }

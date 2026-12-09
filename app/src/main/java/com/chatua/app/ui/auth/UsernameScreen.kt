@@ -1,5 +1,7 @@
 package com.chatua.app.ui.auth
 
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,18 +47,18 @@ fun UsernameScreen(vm: UsernameViewModel = viewModel()) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(48.dp))
-        Text("Выберите @username", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.username_choose), fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(
-            "По нему друзья смогут найти вас в ChatUa. Позже его можно поменять в настройках.",
+            stringResource(R.string.username_choose_desc),
             color = LocalChatColors.current.meta,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         OutlinedTextField(
             value = username,
             onValueChange = { username = it.removePrefix("@"); vm.clearError() },
-            label = { Text("Имя пользователя") },
+            label = { Text(stringResource(R.string.field_username)) },
             prefix = { Text("@") },
-            supportingText = { Text("Латиница, цифры и _, от 5 символов") },
+            supportingText = { Text(stringResource(R.string.username_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -73,8 +75,8 @@ fun UsernameScreen(vm: UsernameViewModel = viewModel()) {
                 modifier = Modifier.size(22.dp),
                 strokeWidth = 2.dp,
                 color = MaterialTheme.colorScheme.onPrimary,
-            ) else Text("Сохранить")
+            ) else Text(stringResource(R.string.save))
         }
-        TextButton(onClick = vm::signOut) { Text("Выйти из аккаунта") }
+        TextButton(onClick = vm::signOut) { Text(stringResource(R.string.sign_out)) }
     }
 }

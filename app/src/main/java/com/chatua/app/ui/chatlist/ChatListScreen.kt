@@ -1,5 +1,8 @@
 package com.chatua.app.ui.chatlist
 
+import com.chatua.app.ui.displayTitle
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -95,7 +98,7 @@ fun ChatListScreen(
                             value = query,
                             onValueChange = { vm.query.value = it },
                             singleLine = true,
-                            placeholder = { Text("Поиск", color = colors.onAppBar.copy(alpha = 0.6f)) },
+                            placeholder = { Text(stringResource(R.string.search), color = colors.onAppBar.copy(alpha = 0.6f)) },
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
@@ -118,7 +121,7 @@ fun ChatListScreen(
                     }) {
                         Icon(
                             if (searching) Icons.Filled.Close else Icons.Filled.Search,
-                            contentDescription = "Поиск",
+                            contentDescription = stringResource(R.string.search),
                         )
                     }
                 },
@@ -132,7 +135,7 @@ fun ChatListScreen(
                 shape = RoundedCornerShape(percent = 32),
                 modifier = Modifier.padding(bottom = bottomInset),
             ) {
-                Icon(Icons.Filled.Edit, contentDescription = "Новый чат")
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.new_chat))
             }
         },
     ) { padding ->
@@ -141,9 +144,9 @@ fun ChatListScreen(
                 Text(
                     text = when {
                         syncError != null -> syncError.orEmpty()
-                        query.isNotBlank() -> "Ничего не найдено"
-                        vm.isCloud -> "Чатов пока нет.\nНажмите ✏️ и введите @username или email друга."
-                        else -> "Чатов пока нет.\nНажмите ✏️, чтобы начать."
+                        query.isNotBlank() -> stringResource(R.string.empty_not_found)
+                        vm.isCloud -> stringResource(R.string.empty_chats_cloud)
+                        else -> stringResource(R.string.empty_chats_demo)
                     },
                     color = colors.meta,
                     textAlign = TextAlign.Center,
@@ -167,7 +170,7 @@ fun ChatListScreen(
                             onDismissRequest = { menuChatId = null },
                         ) {
                             DropdownMenuItem(
-                                text = { Text(if (chat.isPinned) "Открепить" else "Закрепить") },
+                                text = { Text(stringResource(if (chat.isPinned) R.string.unpin else R.string.pin)) },
                                 onClick = {
                                     vm.setPinned(chat, !chat.isPinned)
                                     menuChatId = null
@@ -175,7 +178,7 @@ fun ChatListScreen(
                             )
                             if (!vm.isCloud) {
                                 DropdownMenuItem(
-                                    text = { Text("Удалить чат") },
+                                    text = { Text(stringResource(R.string.delete_chat)) },
                                     onClick = {
                                         vm.delete(chat)
                                         menuChatId = null
@@ -234,7 +237,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = chat.title,
+                    text = chat.displayTitle(),
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -250,7 +253,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
             Spacer(Modifier.padding(top = 2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = chat.lastMessage.ifEmpty { "Нет сообщений" },
+                    text = chat.lastMessage.ifEmpty { stringResource(R.string.no_messages) },
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -273,7 +276,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                 } else if (chat.isPinned) {
                     Icon(
                         Icons.Filled.PushPin,
-                        contentDescription = "Закреплён",
+                        contentDescription = stringResource(R.string.pinned),
                         tint = colors.meta,
                         modifier = Modifier.padding(start = 4.dp),
                     )
@@ -294,14 +297,14 @@ private fun NewChatDialog(
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Новый чат") },
+        title = { Text(stringResource(R.string.new_chat)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
-                    label = { Text(if (cloud) "@username или email" else "Имя собеседника") },
+                    label = { Text(stringResource(if (cloud) R.string.new_chat_cloud_label else R.string.new_chat_demo_label)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text
                     ),
@@ -318,9 +321,9 @@ private fun NewChatDialog(
         },
         confirmButton = {
             TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank() && !busy) {
-                Text(if (busy) "Ищем…" else if (cloud) "Начать чат" else "Создать")
+                Text(stringResource(if (busy) R.string.searching else if (cloud) R.string.start_chat else R.string.create))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

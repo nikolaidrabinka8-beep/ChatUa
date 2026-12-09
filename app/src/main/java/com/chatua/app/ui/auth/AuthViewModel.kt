@@ -1,5 +1,7 @@
 package com.chatua.app.ui.auth
 
+import com.chatua.app.data.Locales
+import com.chatua.app.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +20,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private fun text(id: Int) = Locales.wrap(getApplication()).getString(id)
+
     fun clearError() {
         _error.value = null
     }
@@ -25,15 +29,15 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun submit(register: Boolean, name: String, username: String, email: String, password: String) {
         if (_busy.value) return
         if (register && name.isBlank()) {
-            _error.value = "Введите имя"
+            _error.value = text(R.string.err_enter_name)
             return
         }
         if (register && username.isBlank()) {
-            _error.value = "Придумайте @username"
+            _error.value = text(R.string.err_enter_username)
             return
         }
         if (email.isBlank() || password.isEmpty()) {
-            _error.value = "Введите email и пароль"
+            _error.value = text(R.string.err_enter_credentials)
             return
         }
         _busy.value = true

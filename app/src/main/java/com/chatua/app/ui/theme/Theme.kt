@@ -1,5 +1,7 @@
 package com.chatua.app.ui.theme
 
+import androidx.annotation.StringRes
+import com.chatua.app.R
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -18,13 +20,13 @@ import androidx.core.view.WindowCompat
  * Глубокий индиго, тёплый акцентный градиент в исходящих сообщениях,
  * фон переписки с орнаментом-вышиванкой и скруглённые «квадраты» вместо круглых аватарок.
  */
-data class Accent(val name: String, val start: Color, val end: Color, val onColor: Color)
+data class Accent(@StringRes val nameRes: Int, val start: Color, val end: Color, val onColor: Color)
 
 val Accents = listOf(
-    Accent("Янтарь", Color(0xFFF5B942), Color(0xFFE8893A), Color(0xFF2A1B05)),
-    Accent("Бирюза", Color(0xFF4FD1C5), Color(0xFF2BA6B5), Color(0xFF042A2E)),
-    Accent("Мак", Color(0xFFFF8A8A), Color(0xFFE0485E), Color(0xFF330A12)),
-    Accent("Лаванда", Color(0xFFB59CFF), Color(0xFF8A6CF0), Color(0xFF1A0F40)),
+    Accent(R.string.accent_amber, Color(0xFFF5B942), Color(0xFFE8893A), Color(0xFF2A1B05)),
+    Accent(R.string.accent_teal, Color(0xFF4FD1C5), Color(0xFF2BA6B5), Color(0xFF042A2E)),
+    Accent(R.string.accent_poppy, Color(0xFFFF8A8A), Color(0xFFE0485E), Color(0xFF330A12)),
+    Accent(R.string.accent_lavender, Color(0xFFB59CFF), Color(0xFF8A6CF0), Color(0xFF1A0F40)),
 )
 
 data class ChatColors(

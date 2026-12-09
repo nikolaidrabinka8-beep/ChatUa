@@ -1,5 +1,8 @@
 package com.chatua.app.ui.home
 
+import androidx.annotation.StringRes
+import com.chatua.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -33,11 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chatua.app.ui.theme.LocalChatColors
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    CHATS("Чаты", Icons.Filled.ChatBubble),
-    CONTACTS("Контакты", Icons.Filled.People),
-    SETTINGS("Настройки", Icons.Filled.Settings),
-    PROFILE("Профиль", Icons.Filled.Person),
+enum class Tab(@StringRes val labelRes: Int, val icon: ImageVector) {
+    CHATS(R.string.tab_chats, Icons.Filled.ChatBubble),
+    CONTACTS(R.string.tab_contacts, Icons.Filled.People),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
+    PROFILE(R.string.tab_profile, Icons.Filled.Person),
 }
 
 /**
@@ -89,14 +92,14 @@ fun ChatUaBottomBar(
                     ) {
                         Icon(
                             tab.icon,
-                            contentDescription = tab.label,
+                            contentDescription = stringResource(tab.labelRes),
                             tint = if (isSelected) colors.onBadge else colors.meta,
                         )
                     }
                     if (isSelected) {
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            tab.label,
+                            stringResource(tab.labelRes),
                             color = colors.onBadge,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,

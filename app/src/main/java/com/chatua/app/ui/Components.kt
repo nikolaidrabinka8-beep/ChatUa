@@ -1,5 +1,7 @@
 package com.chatua.app.ui
 
+import com.chatua.app.R
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -76,31 +78,38 @@ fun formatListTime(timestamp: Long): String {
 fun formatMessageTime(timestamp: Long): String =
     Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).format(timeFormat)
 
-private val ruLocale = Locale("ru")
 
 fun dayOf(timestamp: Long): Long =
     Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 /** Заголовок дня в переписке: «Сегодня», «Вчера», «7 декабря». */
-fun formatDayLabel(epochDay: Long): String {
+fun formatDayLabel(context: Context, epochDay: Long): String {
     val date = LocalDate.ofEpochDay(epochDay)
     val today = LocalDate.now()
     return when {
-        date == today -> "Сегодня"
-        date == today.minusDays(1) -> "Вчера"
-        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("d MMMM", ruLocale))
-        else -> date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", ruLocale))
+        date == today -> context.getString(R.string.today)
+        date == today.minusDays(1) -> context.getString(R.string.yesterday)
+        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))
+        else -> date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()))
     }
 }
 
 /** «сегодня в 14:05», «вчера в 09:30» или дата. */
-fun formatLastSeen(timestamp: Long): String {
+fun formatLastSeen(context: Context, timestamp: Long): String {
     val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
     val date = dateTime.toLocalDate()
     val today = LocalDate.now()
     return when {
-        date == today -> "сегодня в ${dateTime.format(timeFormat)}"
-        date == today.minusDays(1) -> "вчера в ${dateTime.format(timeFormat)}"
+        date == today -> context.getString(R.string.last_seen_today, dateTime.format(timeFormat))
+        date == today.minusDays(1) -> context.getString(R.string.last_seen_yesterday, dateTime.format(timeFormat))
         else -> date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     }
+}
+
+/** Название чата для показа: служебные чаты переводятся, имена людей — как есть. */
+@androidx.compose.runtime.Composable
+fun com.chatua.app.data.ChatEntity.displayTitle(): String = when (kind) {
+    ChatKind.SAVED -> androidx.compose.ui.res.stringResource(R.string.saved_messages)
+    ChatKind.CHANNEL -> androidx.compose.ui.res.stringResource(R.string.channel_news)
+    else -> title
 }
