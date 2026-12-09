@@ -95,6 +95,7 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
     val sendRead by vm.sendReadReceipts.collectAsStateWithLifecycle()
     val notifEnabled by vm.notificationsEnabled.collectAsStateWithLifecycle()
     val notifPreview by vm.notificationPreview.collectAsStateWithLifecycle()
+    val background by vm.backgroundService.collectAsStateWithLifecycle()
     var permissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 33 ||
@@ -166,6 +167,7 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                     Column(Modifier.padding(start = 70.dp, end = 16.dp, bottom = 8.dp)) {
                         SwitchLine(stringResource(R.string.notif_enable), notifEnabled, vm::setNotificationsEnabled)
                         SwitchLine(stringResource(R.string.notif_preview), notifPreview, vm::setNotificationPreview)
+                        SwitchLine(stringResource(R.string.notif_background), background, vm::setBackgroundService, stringResource(R.string.notif_background_desc))
                         if (!permissionGranted && Build.VERSION.SDK_INT >= 33) {
                             Text(stringResource(R.string.notif_permission), fontSize = 13.sp, color = colors.meta)
                             TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {

@@ -105,6 +105,10 @@
     <string name="notif_permission">Allow notifications to see new messages while the app is closed</string>
     <string name="notif_allow">Allow</string>
     <string name="notif_channel">Messages</string>
+    <string name="notif_background">Background mode</string>
+    <string name="notif_background_desc">Keeps a connection so notifications arrive while the app is closed. Shows a persistent icon in the shade.</string>
+    <string name="watch_notification">ChatUa is waiting for new messages</string>
+    <string name="notif_service_channel">Background mode</string>
     <string name="notif_new_message">New message</string>
     <string name="share_text">I’m on ChatUa: @%1$s</string>
     <string name="share_text_plain">I’m on ChatUa</string>

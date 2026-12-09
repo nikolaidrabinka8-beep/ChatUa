@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import com.chatua.app.push.AppState
+import com.chatua.app.push.WatchService
 import com.chatua.app.push.ChatUaMessagingService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -74,6 +75,13 @@ class MainActivity : ComponentActivity() {
 
         // Смена языка в настройках — пересоздаём экран, чтобы подхватились новые строки.
         lifecycleScope.launch { settings.language.drop(1).collect { recreate() } }
+
+        // Фоновая служба следует за входом и настройками.
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                backend.user, settings.notificationsEnabled, settings.backgroundService,
+            ) { u, n, b -> Triple(u?.uid, n, b) }.collect { WatchService.sync(this@MainActivity) }
+        }
 
         // Один раз после входа просим разрешение на уведомления (Android 13+).
         lifecycleScope.launch {

@@ -105,6 +105,10 @@
     <string name="notif_permission">Дозвольте сповіщення, щоб бачити нові повідомлення, коли додаток закрито</string>
     <string name="notif_allow">Дозволити</string>
     <string name="notif_channel">Повідомлення</string>
+    <string name="notif_background">Фонова робота</string>
+    <string name="notif_background_desc">Тримає з’єднання, щоб сповіщення приходили, коли застосунок закрито. Показує постійну іконку в шторці.</string>
+    <string name="watch_notification">ChatUa чекає на нові повідомлення</string>
+    <string name="notif_service_channel">Фонова робота</string>
     <string name="notif_new_message">Нове повідомлення</string>
     <string name="share_text">Я в ChatUa: @%1$s</string>
     <string name="share_text_plain">Я в ChatUa</string>

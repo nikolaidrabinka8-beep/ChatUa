@@ -1,5 +1,6 @@
 package com.chatua.app.data
 
+import com.chatua.app.push.Notifier
 import com.google.firebase.messaging.FirebaseMessaging
 import com.chatua.app.R
 import android.content.Context
@@ -384,7 +385,10 @@ class FirebaseBackend(
                 post(gen) { handleMessages(uid, chatId, snapshot) }
             }
 
+    private val processStart = System.currentTimeMillis()
+
     private suspend fun handleMessages(uid: String, chatId: Long, snapshot: QuerySnapshot) {
+        val previousLast = dao.lastMessage(chatId)?.timestamp
         for (change in snapshot.documentChanges) {
             val doc = change.document
             if (change.type == DocumentChange.Type.REMOVED) {
@@ -399,6 +403,14 @@ class FirebaseBackend(
             val edited = doc.getBoolean("edited") ?: false
             val existing = dao.getMessageByRemoteId(doc.id)
             if (existing == null) {
+                val incoming = sender != uid && !doc.metadata.hasPendingWrites()
+                val fresh = time > processStart || (previousLast != null && time > previousLast)
+                if (incoming && fresh && !isChatOpen(chatId)) {
+                    val chat = dao.getChat(chatId)
+                    chat?.remoteId?.let { remote ->
+                        Notifier.showMessage(context, settings, remote, chat.title, text)
+                    }
+                }
                 dao.insertMessage(
                     MessageEntity(
                         chatId = chatId,

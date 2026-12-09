@@ -49,6 +49,10 @@ class SettingsStore(private val context: Context) {
     private val _notificationPreview = MutableStateFlow(prefs.getBoolean(KEY_PREVIEW, true))
     val notificationPreview: StateFlow<Boolean> = _notificationPreview.asStateFlow()
 
+    private val _backgroundService = MutableStateFlow(prefs.getBoolean(KEY_BACKGROUND, true))
+    val backgroundService: StateFlow<Boolean> = _backgroundService.asStateFlow()
+    fun setBackgroundService(value: Boolean) = putBoolean(KEY_BACKGROUND, value, _backgroundService)
+
     fun setNotificationsEnabled(value: Boolean) = putBoolean(KEY_NOTIFY, value, _notificationsEnabled)
     fun setNotificationPreview(value: Boolean) = putBoolean(KEY_PREVIEW, value, _notificationPreview)
 
@@ -82,6 +86,7 @@ class SettingsStore(private val context: Context) {
         const val KEY_SHOW_TYPING = "show_typing"
         const val KEY_SEND_READ = "send_read"
         const val KEY_NOTIFY = "notify"
+        const val KEY_BACKGROUND = "background_service"
         const val KEY_PREVIEW = "notify_preview"
         const val KEY_ACCENT = "accent"
         const val KEY_NAME = "name"

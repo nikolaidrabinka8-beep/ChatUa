@@ -22,6 +22,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val sendReadReceipts = settings.sendReadReceipts
     val notificationsEnabled = settings.notificationsEnabled
     val notificationPreview = settings.notificationPreview
+    val backgroundService = settings.backgroundService
+    fun setBackgroundService(v: Boolean) = settings.setBackgroundService(v)
 
     fun setLanguage(code: String) = settings.setLanguage(code)
     fun setShowOnline(v: Boolean) {
