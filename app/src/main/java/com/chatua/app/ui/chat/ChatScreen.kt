@@ -80,6 +80,7 @@ import com.chatua.app.ui.dayOf
 import com.chatua.app.ui.formatDayLabel
 import com.chatua.app.ui.formatLastSeen
 import com.chatua.app.ui.formatMessageTime
+import com.chatua.app.ui.theme.EmbroideryBackground
 import com.chatua.app.ui.theme.LocalChatColors
 import kotlinx.coroutines.launch
 
@@ -260,16 +261,11 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
             }
         },
     ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(colors.chatBgTop, colors.chatBgBottom)))
-                .padding(padding)
-        ) {
+        EmbroideryBackground(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
                 reverseLayout = true,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
                 items(rows, key = { it.key }) { row ->
@@ -349,12 +345,21 @@ private fun MessageBubble(
         horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start,
     ) {
         Box {
+            val bubbleBrush = if (message.isOutgoing) {
+                Brush.linearGradient(listOf(colors.outgoing, colors.outgoingEnd))
+            } else {
+                Brush.linearGradient(listOf(colors.incoming, colors.incoming))
+            }
+            val textColor = if (message.isOutgoing) colors.onOutgoing else colors.onIncoming
+            val quoteColor = if (message.isOutgoing) colors.onOutgoing else colors.accentText
+            val timeColor = if (message.isOutgoing) colors.onOutgoing.copy(alpha = 0.65f) else colors.meta
             Surface(
                 shape = shape,
-                color = if (message.isOutgoing) colors.outgoing else colors.incoming,
+                color = Color.Transparent,
                 shadowElevation = 1.dp,
                 modifier = Modifier
                     .widthIn(max = 300.dp)
+                    .background(bubbleBrush, shape)
                     .combinedClickable(onClick = {}, onLongClick = { menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -370,12 +375,12 @@ private fun MessageBubble(
                                 Modifier
                                     .width(3.dp)
                                     .fillMaxHeight()
-                                    .background(colors.badge, RoundedCornerShape(2.dp))
+                                    .background(quoteColor, RoundedCornerShape(2.dp))
                             )
                             Column(Modifier.padding(start = 6.dp)) {
                                 Text(
                                     message.replyAuthor.orEmpty(),
-                                    color = colors.badge,
+                                    color = quoteColor,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
@@ -385,7 +390,7 @@ private fun MessageBubble(
                                     fontSize = 13.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                                    color = textColor.copy(alpha = 0.8f),
                                 )
                             }
                         }
@@ -393,7 +398,7 @@ private fun MessageBubble(
                     Text(
                         text = message.text,
                         fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = textColor,
                     )
                     Row(
                         modifier = Modifier.align(Alignment.End),
@@ -402,7 +407,7 @@ private fun MessageBubble(
                         Text(
                             text = (if (message.edited) "изм. " else "") + formatMessageTime(message.timestamp),
                             fontSize = 11.sp,
-                            color = colors.meta,
+                            color = timeColor,
                         )
                         if (message.isOutgoing) {
                             Icon(
@@ -469,10 +474,10 @@ private fun ComposerBanner(title: String, text: String, onClose: () -> Unit) {
                 Modifier
                     .width(3.dp)
                     .height(34.dp)
-                    .background(colors.badge, RoundedCornerShape(2.dp))
+                    .background(colors.accentText, RoundedCornerShape(2.dp))
             )
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(title, color = colors.badge, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(title, color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 Text(text, color = colors.meta, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onClose) {

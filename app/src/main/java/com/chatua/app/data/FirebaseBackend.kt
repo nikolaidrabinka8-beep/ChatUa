@@ -138,6 +138,27 @@ class FirebaseBackend(
         }
     }
 
+    /** Меняет имя и «О себе». Возвращает текст ошибки или null. */
+    suspend fun updateProfile(rawName: String, rawBio: String): String? {
+        val me = _user.value ?: return "Сначала войдите в аккаунт"
+        val name = rawName.trim()
+        if (name.isEmpty()) return "Имя не может быть пустым"
+        val bio = rawBio.trim().take(140)
+        return try {
+            withTimeout(15_000) {
+                requireAuth().currentUser?.updateProfile(
+                    UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                )?.await()
+                requireDb().collection("users").document(me.uid)
+                    .set(mapOf("name" to name, "bio" to bio), SetOptions.merge()).await()
+                onAuthChanged(auth?.currentUser) // обновить имя в _user
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
     suspend fun isUsernameFree(username: String): Boolean =
         !requireDb().collection("usernames").document(username).get().await().exists()
 
@@ -240,6 +261,7 @@ class FirebaseBackend(
                 _profile.value = MyProfile(
                     username = snapshot.getString("username").orEmpty(),
                     name = snapshot.getString("name").orEmpty(),
+                    bio = snapshot.getString("bio").orEmpty(),
                 )
             }
         chatsListener = requireDb().collection("chats")

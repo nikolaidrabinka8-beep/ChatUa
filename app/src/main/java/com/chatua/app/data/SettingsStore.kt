@@ -13,6 +13,15 @@ class SettingsStore(context: Context) {
     private val _themeMode = MutableStateFlow(prefs.getInt(KEY_THEME, 0))
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
 
+    /** Индекс акцентного цвета (см. Accents в теме). */
+    private val _accent = MutableStateFlow(prefs.getInt(KEY_ACCENT, 0))
+    val accent: StateFlow<Int> = _accent.asStateFlow()
+
+    fun setAccent(index: Int) {
+        prefs.edit().putInt(KEY_ACCENT, index).apply()
+        _accent.value = index
+    }
+
     private val _userName = MutableStateFlow(prefs.getString(KEY_NAME, DEFAULT_NAME) ?: DEFAULT_NAME)
     val userName: StateFlow<String> = _userName.asStateFlow()
 
@@ -34,6 +43,7 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_ACCENT = "accent"
         const val KEY_NAME = "name"
         const val KEY_SEEDED = "seeded"
         const val DEFAULT_NAME = "Вы"

@@ -20,8 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.chatua.app.ui.auth.AuthScreen
 import com.chatua.app.ui.chat.ChatScreen
-import com.chatua.app.ui.chatlist.ChatListScreen
-import com.chatua.app.ui.settings.SettingsScreen
+import com.chatua.app.ui.home.HomeScreen
 import com.chatua.app.ui.theme.ChatUaTheme
 
 class MainActivity : ComponentActivity() {
@@ -49,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle()
+            val accent by settings.accent.collectAsStateWithLifecycle()
             val cloudUser by backend.user.collectAsStateWithLifecycle()
             val profile by backend.profile.collectAsStateWithLifecycle()
             val registering by backend.registering.collectAsStateWithLifecycle()
@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
-            ChatUaTheme(darkTheme = dark) {
+            ChatUaTheme(darkTheme = dark, accentIndex = accent) {
                 // Firebase настроен, но вход ещё не выполнен — показываем экран входа.
                 if (backend.isConfigured && (cloudUser == null || registering)) {
                     AuthScreen()
@@ -67,21 +67,15 @@ class MainActivity : ComponentActivity() {
                     UsernameScreen()
                 } else {
                     val nav = rememberNavController()
-                    NavHost(navController = nav, startDestination = "chats") {
-                        composable("chats") {
-                            ChatListScreen(
-                                onOpenChat = { nav.navigate("chat/$it") },
-                                onOpenSettings = { nav.navigate("settings") },
-                            )
+                    NavHost(navController = nav, startDestination = "home") {
+                        composable("home") {
+                            HomeScreen(onOpenChat = { nav.navigate("chat/$it") })
                         }
                         composable(
                             route = "chat/{chatId}",
                             arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
                         ) {
                             ChatScreen(onBack = { nav.popBackStack() })
-                        }
-                        composable("settings") {
-                            SettingsScreen(onBack = { nav.popBackStack() })
                         }
                     }
                 }

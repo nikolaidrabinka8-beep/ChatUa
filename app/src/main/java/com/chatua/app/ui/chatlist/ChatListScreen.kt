@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,7 +66,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 @Composable
 fun ChatListScreen(
     onOpenChat: (Long) -> Unit,
-    onOpenSettings: () -> Unit,
+    bottomInset: Dp = 0.dp,
     vm: ChatListViewModel = viewModel(),
 ) {
     val chats by vm.chats.collectAsStateWithLifecycle()
@@ -74,8 +76,6 @@ fun ChatListScreen(
 
     var searching by remember { mutableStateOf(false) }
     var showNewChat by remember { mutableStateOf(false) }
-    var newChatBusy by remember { mutableStateOf(false) }
-    var newChatError by remember { mutableStateOf<String?>(null) }
     var menuChatId by remember { mutableStateOf<Long?>(null) }
 
     val barColors = TopAppBarDefaults.topAppBarColors(
@@ -89,26 +89,21 @@ fun ChatListScreen(
         topBar = {
             TopAppBar(
                 colors = barColors,
-                navigationIcon = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Menu, contentDescription = "Настройки")
-                    }
-                },
                 title = {
                     if (searching) {
                         TextField(
                             value = query,
                             onValueChange = { vm.query.value = it },
                             singleLine = true,
-                            placeholder = { Text("Поиск", color = Color.White.copy(alpha = 0.6f)) },
+                            placeholder = { Text("Поиск", color = colors.onAppBar.copy(alpha = 0.6f)) },
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = Color.White,
+                                focusedTextColor = colors.onAppBar,
+                                unfocusedTextColor = colors.onAppBar,
+                                cursorColor = colors.onAppBar,
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -133,7 +128,9 @@ fun ChatListScreen(
             FloatingActionButton(
                 onClick = { showNewChat = true },
                 containerColor = colors.badge,
-                contentColor = Color.White,
+                contentColor = colors.onBadge,
+                shape = RoundedCornerShape(percent = 32),
+                modifier = Modifier.padding(bottom = bottomInset),
             ) {
                 Icon(Icons.Filled.Edit, contentDescription = "Новый чат")
             }
@@ -154,7 +151,10 @@ fun ChatListScreen(
                 )
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(bottom = bottomInset + 72.dp),
+            ) {
                 items(chats, key = { it.id }) { chat ->
                     Box {
                         ChatRow(
@@ -193,26 +193,29 @@ fun ChatListScreen(
         }
     }
 
-    if (showNewChat) {
-        NewChatDialog(
-            cloud = vm.isCloud,
-            busy = newChatBusy,
-            error = newChatError,
-            onDismiss = {
-                showNewChat = false
-                newChatError = null
-            },
-            onCreate = { input ->
-                newChatBusy = true
-                newChatError = null
-                vm.createChat(input) { error ->
-                    newChatBusy = false
-                    newChatError = error
-                    if (error == null) showNewChat = false
-                }
-            },
-        )
-    }
+    if (showNewChat) NewChatHost(vm = vm, onClose = { showNewChat = false })
+}
+
+/** Диалог «новый чат» с поиском по @username / email; общий для вкладок «Чаты» и «Контакты». */
+@Composable
+fun NewChatHost(vm: ChatListViewModel, onClose: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    NewChatDialog(
+        cloud = vm.isCloud,
+        busy = busy,
+        error = error,
+        onDismiss = onClose,
+        onCreate = { input ->
+            busy = true
+            error = null
+            vm.createChat(input) { problem ->
+                busy = false
+                error = problem
+                if (problem == null) onClose()
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -262,7 +265,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                     ) {
                         Text(
                             text = chat.unread.toString(),
-                            color = Color.White,
+                            color = colors.onBadge,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                         )

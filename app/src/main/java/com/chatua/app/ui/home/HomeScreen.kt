@@ -1,0 +1,52 @@
+package com.chatua.app.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chatua.app.ui.chatlist.ChatListScreen
+import com.chatua.app.ui.chatlist.ChatListViewModel
+import com.chatua.app.ui.contacts.ContactsScreen
+import com.chatua.app.ui.profile.ProfileScreen
+import com.chatua.app.ui.settings.SettingsScreen
+
+/** Главный экран с четырьмя вкладками и плавающей панелью снизу. */
+@Composable
+fun HomeScreen(onOpenChat: (Long) -> Unit, listVm: ChatListViewModel = viewModel()) {
+    var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
+    val tab = Tab.entries[tabIndex]
+    val unread by listVm.totalUnread.collectAsStateWithLifecycle()
+    val barInset = 84.dp
+
+    BackHandler(enabled = tab != Tab.CHATS) { tabIndex = Tab.CHATS.ordinal }
+
+    Box(Modifier.fillMaxSize()) {
+        Crossfade(targetState = tab, label = "home-tab") { current ->
+            when (current) {
+                Tab.CHATS -> ChatListScreen(onOpenChat = onOpenChat, bottomInset = barInset)
+                Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
+                Tab.SETTINGS -> SettingsScreen(bottomInset = barInset)
+                Tab.PROFILE -> ProfileScreen(
+                    bottomInset = barInset,
+                    onOpenSettings = { tabIndex = Tab.SETTINGS.ordinal },
+                )
+            }
+        }
+        ChatUaBottomBar(
+            selected = tab,
+            unread = unread,
+            onSelect = { tabIndex = it.ordinal },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}

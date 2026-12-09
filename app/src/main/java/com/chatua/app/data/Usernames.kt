@@ -13,7 +13,7 @@ object Usernames {
 }
 
 /** Мой профиль в облаке. */
-data class MyProfile(val username: String, val name: String)
+data class MyProfile(val username: String, val name: String, val bio: String = "")
 
 /** Что известно о собеседнике: имя, @username, присутствие и набор текста. */
 data class PeerInfo(

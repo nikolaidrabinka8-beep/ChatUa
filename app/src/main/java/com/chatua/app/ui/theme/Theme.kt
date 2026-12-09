@@ -9,86 +9,135 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-/** Дополнительные цвета в стиле Telegram, которых нет в Material. */
+/**
+ * Фирменный стиль ChatUa: «ночное небо + колос».
+ * Глубокий индиго, тёплый акцентный градиент в исходящих сообщениях,
+ * фон переписки с орнаментом-вышиванкой и скруглённые «квадраты» вместо круглых аватарок.
+ */
+data class Accent(val name: String, val start: Color, val end: Color, val onColor: Color)
+
+val Accents = listOf(
+    Accent("Янтарь", Color(0xFFF5B942), Color(0xFFE8893A), Color(0xFF2A1B05)),
+    Accent("Бирюза", Color(0xFF4FD1C5), Color(0xFF2BA6B5), Color(0xFF042A2E)),
+    Accent("Мак", Color(0xFFFF8A8A), Color(0xFFE0485E), Color(0xFF330A12)),
+    Accent("Лаванда", Color(0xFFB59CFF), Color(0xFF8A6CF0), Color(0xFF1A0F40)),
+)
+
 data class ChatColors(
+    val screen: Color,
+    val card: Color,
     val appBar: Color,
     val onAppBar: Color,
     val outgoing: Color,
+    val outgoingEnd: Color,
+    val onOutgoing: Color,
     val incoming: Color,
+    val onIncoming: Color,
     val chatBgTop: Color,
     val chatBgBottom: Color,
+    val pattern: Color,
     val inputBar: Color,
     val meta: Color,
     val tick: Color,
+    /** Заливка акцентных элементов: плашка непрочитанных, активная вкладка. */
     val badge: Color,
+    val onBadge: Color,
+    /** Акцент для текста и значков на фоне экрана (темнее в светлой теме — читаемость). */
+    val accentText: Color,
 )
 
-private val LightChatColors = ChatColors(
-    appBar = Color(0xFF517DA2),
-    onAppBar = Color.White,
-    outgoing = Color(0xFFEFFDDE),
-    incoming = Color.White,
-    chatBgTop = Color(0xFFCDE3C4),
-    chatBgBottom = Color(0xFFE3EDD6),
-    inputBar = Color.White,
-    meta = Color(0xFF8A99A6),
-    tick = Color(0xFF5DC452),
-    badge = Color(0xFF50A8EB),
-)
+private fun buildColors(dark: Boolean, accent: Accent): ChatColors =
+    if (dark) {
+        ChatColors(
+            screen = Color(0xFF0E1126),
+            card = Color(0xFF1A1F3D),
+            appBar = Color(0xFF141833),
+            onAppBar = Color(0xFFF2F0FF),
+            outgoing = accent.start,
+            outgoingEnd = accent.end,
+            onOutgoing = accent.onColor,
+            incoming = Color(0xFF232950),
+            onIncoming = Color(0xFFF2F0FF),
+            chatBgTop = Color(0xFF0E1126),
+            chatBgBottom = Color(0xFF171B3A),
+            pattern = accent.start.copy(alpha = 0.075f),
+            inputBar = Color(0xFF141833),
+            meta = Color(0xFF8E94BD),
+            tick = accent.onColor.copy(alpha = 0.75f),
+            badge = accent.start,
+            onBadge = accent.onColor,
+            accentText = accent.start,
+        )
+    } else {
+        ChatColors(
+            screen = Color(0xFFFAF5EA),
+            card = Color(0xFFFFFFFF),
+            appBar = Color(0xFF262A5C),
+            onAppBar = Color(0xFFFFF4DC),
+            outgoing = accent.start,
+            outgoingEnd = accent.end,
+            onOutgoing = accent.onColor,
+            incoming = Color(0xFFFFFFFF),
+            onIncoming = Color(0xFF1D1F3A),
+            chatBgTop = Color(0xFFF6EEDB),
+            chatBgBottom = Color(0xFFFBF6EA),
+            pattern = Color(0xFF262A5C).copy(alpha = 0.07f),
+            inputBar = Color(0xFFFFFDF8),
+            meta = Color(0xFF7B7F9E),
+            tick = accent.onColor.copy(alpha = 0.7f),
+            badge = accent.start,
+            onBadge = accent.onColor,
+            accentText = lerp(accent.end, Color.Black, 0.35f),
+        )
+    }
 
-private val DarkChatColors = ChatColors(
-    appBar = Color(0xFF242F3D),
-    onAppBar = Color.White,
-    outgoing = Color(0xFF2B5278),
-    incoming = Color(0xFF182533),
-    chatBgTop = Color(0xFF0E1621),
-    chatBgBottom = Color(0xFF0B1118),
-    inputBar = Color(0xFF17212B),
-    meta = Color(0xFF6D7F8F),
-    tick = Color(0xFF7DB8E8),
-    badge = Color(0xFF4A8FC7),
-)
-
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF3390EC),
-    onPrimary = Color.White,
-    background = Color.White,
-    surface = Color.White,
-    onBackground = Color(0xFF000000),
-    onSurface = Color(0xFF000000),
-)
-
-private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF6AB2F2),
-    onPrimary = Color(0xFF0E1621),
-    background = Color(0xFF17212B),
-    surface = Color(0xFF17212B),
-    onBackground = Color.White,
-    onSurface = Color.White,
-)
-
-val LocalChatColors = staticCompositionLocalOf { LightChatColors }
+val LocalChatColors = staticCompositionLocalOf { buildColors(true, Accents[0]) }
 
 @Composable
-fun ChatUaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
-    val chatColors = if (darkTheme) DarkChatColors else LightChatColors
+fun ChatUaTheme(darkTheme: Boolean, accentIndex: Int = 0, content: @Composable () -> Unit) {
+    val accent = Accents[accentIndex.coerceIn(0, Accents.lastIndex)]
+    val c = buildColors(darkTheme, accent)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            // Панель приложения всегда тёмная/цветная — значки статус-бара светлые.
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            val controller = WindowCompat.getInsetsController(window, view)
+            // Верхняя панель всегда тёмная — значки статус-бара светлые; нижняя зависит от фона экрана.
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
-    CompositionLocalProvider(LocalChatColors provides chatColors) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkScheme else LightScheme,
-            content = content,
+    val scheme = if (darkTheme) {
+        darkColorScheme(
+            primary = c.badge,
+            onPrimary = c.onBadge,
+            background = c.screen,
+            surface = c.screen,
+            surfaceContainerHigh = c.card,
+            onBackground = c.onIncoming,
+            onSurface = c.onIncoming,
+            onSurfaceVariant = c.meta,
         )
+    } else {
+        lightColorScheme(
+            primary = c.accentText,
+            onPrimary = Color.White,
+            background = c.screen,
+            surface = c.screen,
+            surfaceContainerHigh = c.card,
+            onBackground = c.onIncoming,
+            onSurface = c.onIncoming,
+            onSurfaceVariant = c.meta,
+        )
+    }
+
+    CompositionLocalProvider(LocalChatColors provides c) {
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 }

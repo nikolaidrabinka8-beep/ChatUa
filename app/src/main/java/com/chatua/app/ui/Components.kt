@@ -3,7 +3,7 @@ package com.chatua.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Icon
@@ -12,7 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.chatua.app.ui.theme.LocalChatColors
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,17 +34,18 @@ private val avatarColors = listOf(
 
 @Composable
 fun Avatar(title: String, seed: Long, kind: Int, size: Dp = 54.dp) {
-    val color = if (kind == ChatKind.SAVED) Color(0xFF3390EC)
-    else avatarColors[(seed % avatarColors.size).toInt()]
+    val color = if (kind == ChatKind.SAVED) LocalChatColors.current.badge
+    else avatarColors[Math.floorMod(seed, avatarColors.size.toLong()).toInt()]
+    // Скруглённый квадрат вместо круга и мягкий градиент — фирменная форма ChatUa.
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
-            .background(color),
+            .clip(RoundedCornerShape(percent = 32))
+            .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.28f)))),
         contentAlignment = Alignment.Center,
     ) {
         if (kind == ChatKind.SAVED) {
-            Icon(Icons.Filled.Bookmark, contentDescription = null, tint = Color.White)
+            Icon(Icons.Filled.Bookmark, contentDescription = null, tint = LocalChatColors.current.onBadge)
         } else {
             Text(
                 text = initials(title),
