@@ -1,5 +1,7 @@
 package com.chatua.app.data
 
+import com.chatua.app.media.MediaFiles
+import com.chatua.app.media.mediaLabel
 import com.chatua.app.push.Notifier
 import com.google.firebase.messaging.FirebaseMessaging
 import com.chatua.app.R
@@ -387,6 +389,10 @@ class FirebaseBackend(
 
     private val processStart = System.currentTimeMillis()
 
+    private companion object {
+        const val MAX_MEDIA_BYTES = 900_000
+    }
+
     private suspend fun handleMessages(uid: String, chatId: Long, snapshot: QuerySnapshot) {
         val previousLast = dao.lastMessage(chatId)?.timestamp
         for (change in snapshot.documentChanges) {
@@ -402,6 +408,12 @@ class FirebaseBackend(
 
             val edited = doc.getBoolean("edited") ?: false
             val existing = dao.getMessageByRemoteId(doc.id)
+            val mediaType = (doc.getLong("mediaType") ?: 0L).toInt()
+            val durationMs = doc.getLong("durationMs") ?: 0L
+            var mediaPath = existing?.mediaPath
+            if (mediaType != MediaType.TEXT && (mediaPath == null || !java.io.File(mediaPath).exists())) {
+                doc.getBlob("data")?.toBytes()?.let { mediaPath = MediaFiles.store(context, doc.id, mediaType, it).absolutePath }
+            }
             if (existing == null) {
                 val incoming = sender != uid && !doc.metadata.hasPendingWrites()
                 val fresh = time > processStart || (previousLast != null && time > previousLast)
@@ -422,10 +434,13 @@ class FirebaseBackend(
                         replyToRemoteId = doc.getString("replyToId"),
                         replyAuthor = doc.getString("replyAuthor"),
                         replyText = doc.getString("replyText"),
+                        mediaType = mediaType,
+                        mediaPath = mediaPath,
+                        durationMs = durationMs,
                     )
                 )
             } else {
-                val updated = existing.copy(timestamp = time, text = text, edited = edited)
+                val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath)
                 if (updated != existing) dao.updateMessage(updated)
             }
         }
@@ -528,6 +543,43 @@ class FirebaseBackend(
         ref.set(data).addOnFailureListener {
             post(gen) { dao.deleteMessageByRemoteId(ref.id) }
         }
+    }
+
+    /**
+     * Голосовое или кружок. Файлы Firebase Storage на бесплатном тарифе недоступны, поэтому
+     * короткая запись (до ~0,9 МБ) хранится прямо в документе сообщения.
+     * Возвращает текст ошибки или null.
+     */
+    suspend fun sendMedia(chat: ChatEntity, type: Int, source: java.io.File, durationMs: Long): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        val remoteChat = chat.remoteId ?: return null
+        val bytes = source.readBytes()
+        if (bytes.size > MAX_MEDIA_BYTES) return s(R.string.media_too_big)
+        val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
+        val now = System.currentTimeMillis()
+        val label = mediaLabel(type, durationMs)
+        val stored = MediaFiles.store(context, ref.id, type, bytes)
+
+        dao.insertMessage(
+            MessageEntity(
+                chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
+                mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
+            )
+        )
+        dao.updateLast(chat.id, label, now, 0)
+
+        val gen = generation
+        ref.set(
+            mapOf(
+                "senderId" to me.uid,
+                "text" to label,
+                "timestamp" to FieldValue.serverTimestamp(),
+                "mediaType" to type,
+                "durationMs" to durationMs,
+                "data" to com.google.firebase.firestore.Blob.fromBytes(bytes),
+            )
+        ).addOnFailureListener { post(gen) { dao.deleteMessageByRemoteId(ref.id) } }
+        return null
     }
 
     /** Изменить своё сообщение. Локально меняется сразу, в облаке — в фоне. */

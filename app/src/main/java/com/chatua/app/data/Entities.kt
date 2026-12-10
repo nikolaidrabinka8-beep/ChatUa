@@ -12,6 +12,12 @@ object ChatKind {
     const val CHANNEL = 2   // канал: только чтение
 }
 
+object MediaType {
+    const val TEXT = 0
+    const val VOICE = 1
+    const val VIDEO = 2
+}
+
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])
 data class ChatEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -57,4 +63,9 @@ data class MessageEntity(
     val replyToRemoteId: String? = null,
     val replyAuthor: String? = null,
     val replyText: String? = null,
+    /** 0 — текст, 1 — голосовое, 2 — видеокружок. */
+    val mediaType: Int = MediaType.TEXT,
+    /** Локальный файл с записью (для голосовых и кружков). */
+    val mediaPath: String? = null,
+    val durationMs: Long = 0,
 )

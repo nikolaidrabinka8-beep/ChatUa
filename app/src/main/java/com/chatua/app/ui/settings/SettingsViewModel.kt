@@ -17,6 +17,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val accent = settings.accent
     val userName = settings.userName
     val language = settings.language
+    val updater = container.updater
     val showOnline = settings.showOnline
     val showTyping = settings.showTyping
     val sendReadReceipts = settings.sendReadReceipts

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -223,6 +224,27 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                     title = stringResource(R.string.set_about),
                     subtitle = stringResource(R.string.about_version),
                     onClick = { showAbout = true },
+                )
+                val updState by vm.updater.state.collectAsStateWithLifecycle()
+                val updInfo by vm.updater.info.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = Icons.Filled.SystemUpdate,
+                    tint = Color(0xFF5B8DEF),
+                    title = stringResource(R.string.update_check),
+                    subtitle = when (updState) {
+                        com.chatua.app.update.UpdateState.CHECKING -> stringResource(R.string.update_checking)
+                        com.chatua.app.update.UpdateState.LATEST -> stringResource(R.string.update_latest)
+                        com.chatua.app.update.UpdateState.AVAILABLE,
+                        com.chatua.app.update.UpdateState.DOWNLOADING,
+                        com.chatua.app.update.UpdateState.READY,
+                        com.chatua.app.update.UpdateState.NEED_PERMISSION,
+                        com.chatua.app.update.UpdateState.ERROR ->
+                            updInfo?.let { stringResource(R.string.update_available_row, it.versionName) }
+                        else -> null
+                    },
+                    onClick = {
+                        if (updInfo != null) vm.updater.reopen() else vm.updater.check(force = true)
+                    },
                 )
                 if (cloudUser != null) {
                     SettingsRow(

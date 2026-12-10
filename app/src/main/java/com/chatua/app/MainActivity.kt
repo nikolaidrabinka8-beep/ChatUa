@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import com.chatua.app.push.AppState
+import com.chatua.app.ui.update.UpdateDialog
 import com.chatua.app.push.WatchService
 import com.chatua.app.push.ChatUaMessagingService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppState.foreground = true
+        (application as ChatUaApp).container.updater.check()
     }
 
     override fun onStop() {
@@ -124,6 +126,7 @@ class MainActivity : ComponentActivity() {
             }
 
             ChatUaTheme(darkTheme = dark, accentIndex = accent) {
+                UpdateDialog(container.updater)
                 // Firebase настроен, но вход ещё не выполнен — показываем экран входа.
                 if (backend.isConfigured && (cloudUser == null || registering)) {
                     AuthScreen()

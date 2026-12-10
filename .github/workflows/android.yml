@@ -1,5 +1,8 @@
 name: Android CI
 
+permissions:
+  contents: write
+
 on:
   push:
   pull_request:
@@ -27,14 +30,35 @@ jobs:
           fi
           if [ -f app/google-services.json ]; then echo "Firebase: включён"; else echo "Firebase: нет google-services.json, демо-режим"; fi
 
+      # Стабильный ключ подписи из секретов (нужен для обновления поверх установленной версии).
+      - name: Signing key from secret
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/chatua.jks; echo "Подпись: стабильный ключ"; else echo "Подпись: временный debug-ключ"; fi
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
       - name: Build debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: ChatUa-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Релиз для автообновления: только если есть стабильный ключ и это push в main.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && hashFiles('app/chatua.jks') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ChatUa.apk
+          gh release create "build-${{ github.run_number }}" ChatUa.apk \
+            --title "ChatUa 1.4 (build ${{ github.run_number }})" \
+            --notes "$NOTES" --latest

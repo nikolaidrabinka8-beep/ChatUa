@@ -78,6 +78,15 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         viewModelScope.launch { repo.send(chatId, text, replyTo?.id) }
     }
 
+    /** [onError] получает текст ошибки, если запись не отправлена. */
+    fun sendMedia(type: Int, file: java.io.File, durationMs: Long, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            val error = repo.sendMedia(chatId, type, file, durationMs)
+            file.delete()
+            if (error != null) onError(error)
+        }
+    }
+
     fun edit(message: MessageEntity, text: String) {
         viewModelScope.launch { repo.editMessage(chatId, message.id, text) }
     }

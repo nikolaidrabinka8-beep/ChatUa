@@ -67,6 +67,24 @@ class ChatRepository(
         openChatId.update { if (it == chatId) null else it }
     }
 
+    /** Голосовое / кружок. Возвращает текст ошибки или null. */
+    suspend fun sendMedia(chatId: Long, type: Int, file: java.io.File, durationMs: Long): String? {
+        val chat = dao.getChat(chatId) ?: return null
+        if (chat.remoteId != null) return backend.sendMedia(chat, type, file, durationMs)
+        val now = System.currentTimeMillis()
+        val stored = com.chatua.app.media.MediaFiles.store(context, "local_$now", type, file.readBytes())
+        val label = com.chatua.app.media.mediaLabel(type, durationMs)
+        dao.insertMessage(
+            MessageEntity(
+                chatId = chatId, text = label, timestamp = now, isOutgoing = true,
+                isRead = chat.kind == ChatKind.SAVED,
+                mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
+            )
+        )
+        dao.updateLast(chatId, label, now, 0)
+        return null
+    }
+
     suspend fun send(chatId: Long, text: String, replyToId: Long? = null) {
         val clean = text.trim()
         if (clean.isEmpty()) return

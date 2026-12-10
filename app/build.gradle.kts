@@ -19,8 +19,8 @@ android {
         applicationId = "com.chatua.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.4"
     }
 
     buildTypes {
@@ -39,6 +39,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    // Стабильная подпись нужна, чтобы новая сборка ставилась поверх старой (обновление из приложения).
+    val keystore = file("chatua.jks")
+    if (keystore.exists()) {
+        signingConfigs {
+            create("chatua") {
+                storeFile = keystore
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "chatua"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes {
+            getByName("debug") { signingConfig = signingConfigs.getByName("chatua") }
+        }
     }
     buildFeatures {
         compose = true
@@ -68,5 +83,12 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-messaging")
+
+    val camerax = "1.3.4"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-video:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 }

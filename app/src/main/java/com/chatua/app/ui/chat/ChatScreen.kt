@@ -1,5 +1,27 @@
 package com.chatua.app.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.core.content.ContextCompat
+import com.chatua.app.data.MediaType
+import com.chatua.app.media.VideoNotePlayer
+import com.chatua.app.media.VideoNoteRecorder
+import com.chatua.app.media.VoicePlayer
+import com.chatua.app.media.VoiceRecorder
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import com.chatua.app.ui.displayTitle
 import android.content.Context
 import com.chatua.app.R
@@ -136,6 +158,70 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
     var showEmoji by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
+    // Запись голосовых и кружков.
+    var recMode by rememberSaveable { mutableStateOf(MediaType.VOICE) }
+    var recording by remember { mutableStateOf<Int?>(null) }
+    var cancelHint by remember { mutableStateOf(false) }
+    var videoStop by remember { mutableStateOf(0) }
+    var elapsedMs by remember { mutableStateOf(0L) }
+    val voiceRecorder = remember { VoiceRecorder(context) }
+    val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+
+    fun startRecording(type: Int): Boolean {
+        val needed = if (type == MediaType.VIDEO) {
+            arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        if (needed.any { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }) {
+            permissionLauncher.launch(needed)
+            Toast.makeText(context, context.getString(R.string.rec_permission), Toast.LENGTH_SHORT).show()
+            return false
+        }
+        VoicePlayer.stop()
+        if (type == MediaType.VOICE) {
+            if (!voiceRecorder.start()) return false
+        } else {
+            videoStop = 0
+        }
+        cancelHint = false
+        elapsedMs = 0
+        recording = type
+        return true
+    }
+
+    fun endRecording(cancel: Boolean) {
+        when (recording) {
+            MediaType.VOICE -> {
+                if (cancel) {
+                    voiceRecorder.cancel()
+                } else {
+                    voiceRecorder.stop()?.let { (file, ms) -> vm.sendMedia(MediaType.VOICE, file, ms, showError) }
+                }
+                recording = null
+            }
+            MediaType.VIDEO -> videoStop = if (cancel) 2 else 1
+        }
+    }
+
+    LaunchedEffect(recording) {
+        val type = recording ?: return@LaunchedEffect
+        val limit = if (type == MediaType.VIDEO) 10_000L else 120_000L
+        while (recording == type) {
+            delay(100)
+            elapsedMs += 100
+            if (elapsedMs >= limit) endRecording(false)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            voiceRecorder.cancel()
+            VoicePlayer.stop()
+        }
+    }
+
     DisposableEffect(Unit) {
         vm.onOpen()
         onDispose { vm.onClose() }
@@ -247,7 +333,30 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                             onClose = { replyTo = null },
                         )
                     }
+                    if (recording == MediaType.VIDEO) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            VideoNoteRecorder(
+                                size = 220.dp,
+                                stopRequest = videoStop,
+                                onResult = { file, ms ->
+                                    recording = null
+                                    videoStop = 0
+                                    if (file != null) vm.sendMedia(MediaType.VIDEO, file, ms, showError)
+                                },
+                            )
+                        }
+                    }
                     InputBar(
+                        recording = recording,
+                        elapsedMs = elapsedMs,
+                        cancelHint = cancelHint,
+                        recMode = recMode,
+                        onToggleMode = {
+                            recMode = if (recMode == MediaType.VOICE) MediaType.VIDEO else MediaType.VOICE
+                        },
+                        onRecordStart = { startRecording(recMode) },
+                        onRecordDrag = { cancelHint = it },
+                        onRecordEnd = { endRecording(it) },
                         value = input,
                         onValueChange = { input = it },
                         navPadding = !showEmoji,
@@ -402,11 +511,22 @@ private fun MessageBubble(
                             }
                         }
                     }
-                    Text(
-                        text = message.text,
-                        fontSize = 16.sp,
-                        color = textColor,
-                    )
+                    when (message.mediaType) {
+                        MediaType.VOICE -> VoiceContent(message, textColor)
+                        MediaType.VIDEO -> {
+                            val path = message.mediaPath
+                            if (path != null) {
+                                VideoNotePlayer(path, message.durationMs, 190.dp)
+                            } else {
+                                Text(message.text, fontSize = 16.sp, color = textColor)
+                            }
+                        }
+                        else -> Text(
+                            text = message.text,
+                            fontSize = 16.sp,
+                            color = textColor,
+                        )
+                    }
                     Row(
                         modifier = Modifier.align(Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
@@ -520,6 +640,14 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
 
 @Composable
 private fun InputBar(
+    recording: Int?,
+    elapsedMs: Long,
+    cancelHint: Boolean,
+    recMode: Int,
+    onToggleMode: () -> Unit,
+    onRecordStart: () -> Boolean,
+    onRecordDrag: (Boolean) -> Unit,
+    onRecordEnd: (Boolean) -> Unit,
     value: String,
     onValueChange: (String) -> Unit,
     navPadding: Boolean,
@@ -535,24 +663,28 @@ private fun InputBar(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onEmoji) {
-                Icon(Icons.Filled.EmojiEmotions, contentDescription = stringResource(R.string.emoji), tint = colors.meta)
-            }
-            TextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.weight(1f),
-                placeholder = { Text(stringResource(R.string.message_hint), color = colors.meta) },
-                maxLines = 5,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-            )
-            IconButton(onClick = onSoon) {
-                Icon(Icons.Filled.AttachFile, contentDescription = stringResource(R.string.attach), tint = colors.meta)
+            if (recording != null) {
+                RecordingStrip(elapsedMs, cancelHint, Modifier.weight(1f))
+            } else {
+                IconButton(onClick = onEmoji) {
+                    Icon(Icons.Filled.EmojiEmotions, contentDescription = stringResource(R.string.emoji), tint = colors.meta)
+                }
+                TextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(stringResource(R.string.message_hint), color = colors.meta) },
+                    maxLines = 5,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                )
+                IconButton(onClick = onSoon) {
+                    Icon(Icons.Filled.AttachFile, contentDescription = stringResource(R.string.attach), tint = colors.meta)
+                }
             }
             if (value.isNotBlank()) {
                 IconButton(onClick = onSend) {
@@ -563,10 +695,115 @@ private fun InputBar(
                     )
                 }
             } else {
-                IconButton(onClick = onSoon) {
-                    Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.voice), tint = colors.meta)
-                }
+                RecordButton(
+                    mode = recMode,
+                    recording = recording != null,
+                    onToggleMode = onToggleMode,
+                    onStart = onRecordStart,
+                    onDrag = onRecordDrag,
+                    onEnd = onRecordEnd,
+                )
             }
         }
+    }
+}
+
+/** Полоска записи вместо поля ввода: пульсирующая точка, таймер и подсказка. */
+@Composable
+private fun RecordingStrip(elapsedMs: Long, cancelHint: Boolean, modifier: Modifier) {
+    val colors = LocalChatColors.current
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(600),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "dot",
+    )
+    val seconds = (elapsedMs / 1000).toInt()
+    Row(modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE5484D).copy(alpha = alpha)),
+        )
+        Text(
+            "%d:%02d".format(seconds / 60, seconds % 60),
+            modifier = Modifier.padding(start = 8.dp),
+            fontSize = 16.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(if (cancelHint) R.string.rec_release_cancel else R.string.rec_slide_cancel),
+            fontSize = 13.sp,
+            color = if (cancelHint) Color(0xFFE5484D) else colors.meta,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+    }
+}
+
+/**
+ * Кнопка записи как в Telegram: короткий тап переключает «голосовое / кружок»,
+ * удержание записывает, отпустил — отправилось, увёл палец влево — отмена.
+ */
+@Composable
+private fun RecordButton(
+    mode: Int,
+    recording: Boolean,
+    onToggleMode: () -> Unit,
+    onStart: () -> Boolean,
+    onDrag: (Boolean) -> Unit,
+    onEnd: (Boolean) -> Unit,
+) {
+    val colors = LocalChatColors.current
+    val toggle = rememberUpdatedState(onToggleMode)
+    val start = rememberUpdatedState(onStart)
+    val drag = rememberUpdatedState(onDrag)
+    val end = rememberUpdatedState(onEnd)
+    val cancelPx = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (recording) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+                    if (up != null) {
+                        toggle.value()
+                        return@awaitEachGesture
+                    }
+                    if (!start.value()) {
+                        // Нет разрешения или ошибка: дожидаемся, пока палец поднимут.
+                        do {
+                            val e = awaitPointerEvent()
+                        } while (e.changes.any { it.pressed })
+                        return@awaitEachGesture
+                    }
+                    var cancel = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.first()
+                        val now = change.position.x - down.position.x < -cancelPx
+                        if (now != cancel) {
+                            cancel = now
+                            drag.value(cancel)
+                        }
+                        change.consume()
+                    } while (event.changes.any { it.pressed })
+                    end.value(cancel)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (mode == MediaType.VIDEO) Icons.Filled.Videocam else Icons.Filled.Mic,
+            contentDescription = stringResource(if (mode == MediaType.VIDEO) R.string.video_note else R.string.voice),
+            tint = if (recording) MaterialTheme.colorScheme.primary else colors.meta,
+        )
     }
 }
