@@ -91,3 +91,8 @@ firebase deploy --only functions,firestore:rules --project chatua-4ebb3
 Способ 2 — через GitHub: добавьте секрет `FIREBASE_SERVICE_ACCOUNT` (JSON ключа сервисного аккаунта из Firebase Console → Project settings → Service accounts) и запустите workflow **Deploy Firebase** вручную.
 
 Правила Firestore обновлены (коллекция `users/{uid}/devices`) — опубликуйте их заново из `firestore.rules`.
+
+## Голосовые, кружки и обновление из приложения
+
+- Кнопка справа в поле ввода: тап — переключить «голосовое / кружок», удержание — запись, палец влево — отмена. Записи хранятся в сообщении Firestore (до ~0,9 МБ), Firebase Storage не нужен.
+- Каждый push в `main` собирает APK и публикует релиз `build-N` (нужны секреты `KEYSTORE_BASE64` и `KEYSTORE_PASSWORD`). Приложение при запуске проверяет последний релиз и предлагает обновиться.
