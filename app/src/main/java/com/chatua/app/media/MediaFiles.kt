@@ -4,7 +4,7 @@ import android.content.Context
 import com.chatua.app.data.MediaType
 import java.io.File
 
-/** Хранилище записей на устройстве: voice/*.m4a и notes/*.mp4. */
+/** Хранилище записей на устройстве: файлы .m4a (голосовые) и .mp4 (кружки). */
 object MediaFiles {
     fun store(context: Context, id: String, type: Int, bytes: ByteArray): File {
         val ext = if (type == MediaType.VIDEO) "mp4" else "m4a"
