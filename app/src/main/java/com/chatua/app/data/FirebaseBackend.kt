@@ -385,7 +385,12 @@ class FirebaseBackend(
         requireDb().collection("chats").document(remoteId).collection("messages")
             .orderBy("timestamp")
             .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
+                if (error != null) {
+                    // Раньше ошибка тут терялась молча: входящие просто не появлялись.
+                    _syncError.value = s(R.string.err_firestore_access, error.code.name)
+                    return@addSnapshotListener
+                }
+                if (snapshot == null) return@addSnapshotListener
                 post(gen) { handleMessages(uid, chatId, snapshot) }
             }
 
@@ -473,12 +478,6 @@ class FirebaseBackend(
             if (existing == null) {
                 val incoming = sender != uid && !doc.metadata.hasPendingWrites()
                 val fresh = time > processStart || (previousLast != null && time > previousLast)
-                if (incoming && fresh && !isChatOpen(chatId)) {
-                    val chat = dao.getChat(chatId)
-                    chat?.remoteId?.let { remote ->
-                        Notifier.showMessage(context, settings, remote, chat.title, text)
-                    }
-                }
                 dao.insertMessage(
                     MessageEntity(
                         chatId = chatId,
@@ -495,6 +494,15 @@ class FirebaseBackend(
                         durationMs = durationMs,
                     )
                 )
+                // Уведомление — после сохранения и под защитой: его сбой не должен терять сообщение.
+                if (incoming && fresh && !isChatOpen(chatId)) {
+                    runCatching {
+                        val chat = dao.getChat(chatId)
+                        chat?.remoteId?.let { remote ->
+                            Notifier.showMessage(context, settings, remote, chat.title, text)
+                        }
+                    }
+                }
             } else {
                 val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath)
                 if (updated != existing) dao.updateMessage(updated)
