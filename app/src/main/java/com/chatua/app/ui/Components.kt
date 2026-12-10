@@ -1,5 +1,13 @@
 package com.chatua.app.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chatua.app.data.AvatarStore
 import com.chatua.app.R
 import android.content.Context
 import androidx.compose.foundation.background
@@ -35,7 +43,10 @@ private val avatarColors = listOf(
 )
 
 @Composable
-fun Avatar(title: String, seed: Long, kind: Int, size: Dp = 54.dp) {
+fun Avatar(title: String, seed: Long, kind: Int, size: Dp = 54.dp, uid: String? = null) {
+    val context = LocalContext.current
+    val photoVersion by AvatarStore.version.collectAsStateWithLifecycle()
+    val photo = remember(uid, photoVersion) { uid?.let { AvatarStore.bitmap(context, it) } }
     val color = if (kind == ChatKind.SAVED) LocalChatColors.current.badge
     else avatarColors[Math.floorMod(seed, avatarColors.size.toLong()).toInt()]
     // Скруглённый квадрат вместо круга и мягкий градиент — фирменная форма ChatUa.
@@ -46,7 +57,14 @@ fun Avatar(title: String, seed: Long, kind: Int, size: Dp = 54.dp) {
             .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.28f)))),
         contentAlignment = Alignment.Center,
     ) {
-        if (kind == ChatKind.SAVED) {
+        if (photo != null) {
+            Image(
+                bitmap = photo.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (kind == ChatKind.SAVED) {
             Icon(Icons.Filled.Bookmark, contentDescription = null, tint = LocalChatColors.current.onBadge)
         } else {
             Text(

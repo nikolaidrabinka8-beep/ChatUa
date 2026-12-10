@@ -1,5 +1,6 @@
 package com.chatua.app.ui.settings
 
+import kotlinx.coroutines.withContext
 import com.chatua.app.data.Locales
 import com.chatua.app.R
 import android.app.Application
@@ -18,6 +19,37 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val userName = settings.userName
     val language = settings.language
     val updater = container.updater
+
+    /** Ключ собственного фото: uid аккаунта или локальный ключ в демо-режиме. */
+    fun photoKey(): String = container.backend.user.value?.uid ?: com.chatua.app.data.AvatarStore.LOCAL
+
+    /** Ставит фото из выбранной картинки; [onError] получает текст ошибки. */
+    fun setPhoto(uri: android.net.Uri, onError: (String) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val bytes = withContext(kotlinx.coroutines.Dispatchers.IO) { com.chatua.app.data.AvatarStore.process(app, uri) }
+            if (bytes == null) {
+                onError(com.chatua.app.data.Locales.wrap(app).getString(com.chatua.app.R.string.photo_error))
+                return@launch
+            }
+            if (container.backend.user.value == null) {
+                com.chatua.app.data.AvatarStore.save(app, com.chatua.app.data.AvatarStore.LOCAL, bytes)
+            } else {
+                container.backend.setMyPhoto(bytes)?.let(onError)
+            }
+        }
+    }
+
+    fun removePhoto(onError: (String) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            if (container.backend.user.value == null) {
+                com.chatua.app.data.AvatarStore.delete(app, com.chatua.app.data.AvatarStore.LOCAL)
+            } else {
+                container.backend.setMyPhoto(null)?.let(onError)
+            }
+        }
+    }
     val showOnline = settings.showOnline
     val showTyping = settings.showTyping
     val sendReadReceipts = settings.sendReadReceipts

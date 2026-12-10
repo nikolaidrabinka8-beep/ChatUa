@@ -13,6 +13,14 @@ service cloud.firestore {
             || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
     }
 
+    // Фото профиля (квадрат 256 px, ~20 КБ): читают все вошедшие, меняет только владелец.
+    match /avatars/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.photo.size() < 150000;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Токены устройств для push: видит и меняет только владелец (читает их Cloud Function с правами админа).
     match /users/{uid}/devices/{token} {
       allow read, write: if request.auth != null && request.auth.uid == uid;

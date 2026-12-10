@@ -128,6 +128,10 @@
     <string name="update_latest">У вас остання версія</string>
     <string name="update_available_row">Доступна версія %1$s</string>
     <string name="update_whats_new">Що нового</string>
+    <string name="photo_title">Фото профілю</string>
+    <string name="photo_change">Змінити фото</string>
+    <string name="photo_remove">Видалити фото</string>
+    <string name="photo_error">Не вдалося встановити фото</string>
     <string name="notif_new_message">Нове повідомлення</string>
     <string name="share_text">Я в ChatUa: @%1$s</string>
     <string name="share_text_plain">Я в ChatUa</string>

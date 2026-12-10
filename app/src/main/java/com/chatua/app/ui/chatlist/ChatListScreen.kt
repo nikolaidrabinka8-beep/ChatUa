@@ -232,7 +232,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(title = chat.title, seed = chat.id, kind = chat.kind)
+        Avatar(title = chat.title, seed = chat.id, kind = chat.kind, uid = chat.peerUid)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

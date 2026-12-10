@@ -279,7 +279,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (current != null) {
-                            Avatar(current.title, current.id, current.kind, size = 40.dp)
+                            Avatar(current.title, current.id, current.kind, size = 40.dp, uid = current.peerUid)
                         }
                         Spacer(Modifier.width(10.dp))
                         Column {

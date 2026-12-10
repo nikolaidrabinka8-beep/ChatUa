@@ -298,6 +298,7 @@ class FirebaseBackend(
     }
 
     private fun startSync(uid: String) {
+        fetchAvatar(uid)
         registerPushToken()
         val gen = generation
         profileListener = requireDb().collection("users").document(uid)
@@ -330,6 +331,7 @@ class FirebaseBackend(
             val members = (doc.get("members") as? List<*>)?.filterIsInstance<String>() ?: continue
             val peerUid = members.firstOrNull { it != uid } ?: uid
             val names = doc.get("memberNames") as? Map<*, *>
+            fetchAvatar(peerUid)
             val title = (names?.get(peerUid) as? String).orEmpty().ifBlank { s(R.string.default_user) }
 
             val readAt = doc.get("readAt") as? Map<*, *>
@@ -388,6 +390,60 @@ class FirebaseBackend(
             }
 
     private val processStart = System.currentTimeMillis()
+
+    // ---------- Фото профиля ----------
+
+    private val fetchedAvatars = mutableSetOf<String>()
+    private val knownPhotoV = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Загружает фото пользователя из avatars/{uid}; без [force] — один раз за запуск. */
+    fun fetchAvatar(uid: String, force: Boolean = false) {
+        if (!isConfigured) return
+        if (!force && !synchronized(fetchedAvatars) { fetchedAvatars.add(uid) }) return
+        scope.launch {
+            try {
+                val doc = requireDb().collection("avatars").document(uid)
+                    .get(com.google.firebase.firestore.Source.SERVER).await()
+                val bytes = doc.getBlob("photo")?.toBytes()
+                if (bytes != null) {
+                    AvatarStore.save(context, uid, bytes)
+                    knownPhotoV[uid] = doc.getLong("v") ?: 0L
+                } else {
+                    AvatarStore.delete(context, uid)
+                    knownPhotoV[uid] = 0L
+                }
+            } catch (_: Exception) {
+                synchronized(fetchedAvatars) { fetchedAvatars.remove(uid) }
+            }
+        }
+    }
+
+    /** Ставит или убирает (null) своё фото. Возвращает текст ошибки или null. */
+    suspend fun setMyPhoto(bytes: ByteArray?): String? {
+        val me = _user.value ?: return null
+        return try {
+            withTimeout(20_000) {
+                val db = requireDb()
+                val v = System.currentTimeMillis()
+                if (bytes != null) {
+                    db.collection("avatars").document(me.uid)
+                        .set(mapOf("photo" to com.google.firebase.firestore.Blob.fromBytes(bytes), "v" to v)).await()
+                    db.collection("users").document(me.uid).set(mapOf("photoV" to v), SetOptions.merge()).await()
+                    knownPhotoV[me.uid] = v
+                    AvatarStore.save(context, me.uid, bytes)
+                } else {
+                    db.collection("avatars").document(me.uid).delete().await()
+                    db.collection("users").document(me.uid)
+                        .set(mapOf("photoV" to FieldValue.delete()), SetOptions.merge()).await()
+                    knownPhotoV[me.uid] = 0L
+                    AvatarStore.delete(context, me.uid)
+                }
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
 
     private companion object {
         const val MAX_MEDIA_BYTES = 900_000
@@ -637,6 +693,8 @@ class FirebaseBackend(
         val userReg = requireDb().collection("users").document(peerUid)
             .addSnapshotListener { snapshot, _ ->
                 if (snapshot == null) return@addSnapshotListener
+                val remoteV = snapshot.getLong("photoV") ?: 0L
+                if (remoteV != (knownPhotoV[peerUid] ?: remoteV)) fetchAvatar(peerUid, force = true)
                 info = info.copy(
                     name = snapshot.getString("name"),
                     username = snapshot.getString("username"),

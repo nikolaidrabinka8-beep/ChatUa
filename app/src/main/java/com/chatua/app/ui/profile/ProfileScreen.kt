@@ -1,5 +1,15 @@
 package com.chatua.app.ui.profile
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import com.chatua.app.data.AvatarStore
 import com.chatua.app.R
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
@@ -61,6 +71,14 @@ fun ProfileScreen(
     val context = LocalContext.current
 
     var showEdit by remember { mutableStateOf(false) }
+    var showPhotoMenu by remember { mutableStateOf(false) }
+    val photoVersion by AvatarStore.version.collectAsStateWithLifecycle()
+    val photoKey = cloudUser?.uid ?: AvatarStore.LOCAL
+    val hasPhoto = remember(photoKey, photoVersion) { AvatarStore.has(context, photoKey) }
+    val showToast: (String) -> Unit = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> if (uri != null) vm.setPhoto(uri, showToast) }
     var showUsername by remember { mutableStateOf(false) }
 
     val name = cloudUser?.name ?: localName
@@ -89,12 +107,30 @@ fun ProfileScreen(
                     .padding(top = 28.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Avatar(
-                    title = name.ifBlank { stringResource(R.string.you) },
-                    seed = (cloudUser?.uid ?: "me").hashCode().toLong(),
-                    kind = ChatKind.CONTACT,
-                    size = 112.dp,
-                )
+                Box(Modifier.clickable { showPhotoMenu = true }) {
+                    Avatar(
+                        title = name.ifBlank { stringResource(R.string.you) },
+                        seed = (cloudUser?.uid ?: "me").hashCode().toLong(),
+                        kind = ChatKind.CONTACT,
+                        size = 112.dp,
+                        uid = photoKey,
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.CameraAlt,
+                            contentDescription = stringResource(R.string.photo_change),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
                 Text(
                     name,
                     fontSize = 26.sp,
@@ -108,6 +144,31 @@ fun ProfileScreen(
                     fontSize = 14.sp,
                 )
             }
+        }
+
+        if (showPhotoMenu) {
+            AlertDialog(
+                onDismissRequest = { showPhotoMenu = false },
+                title = { Text(stringResource(R.string.photo_title)) },
+                text = {
+                    Column {
+                        TextButton(onClick = {
+                            showPhotoMenu = false
+                            picker.launch(androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                            ))
+                        }) { Text(stringResource(R.string.photo_change)) }
+                        if (hasPhoto) {
+                            TextButton(onClick = {
+                                showPhotoMenu = false
+                                vm.removePhoto(showToast)
+                            }) { Text(stringResource(R.string.photo_remove), color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { showPhotoMenu = false }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
 
         Row(

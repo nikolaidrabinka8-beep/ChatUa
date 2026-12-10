@@ -128,6 +128,10 @@
     <string name="update_latest">You have the latest version</string>
     <string name="update_available_row">Version %1$s is available</string>
     <string name="update_whats_new">What’s new</string>
+    <string name="photo_title">Profile photo</string>
+    <string name="photo_change">Change photo</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_error">Couldn’t set the photo</string>
     <string name="notif_new_message">New message</string>
     <string name="share_text">I’m on ChatUa: @%1$s</string>
     <string name="share_text_plain">I’m on ChatUa</string>

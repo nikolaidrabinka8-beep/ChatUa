@@ -132,7 +132,7 @@ fun ContactsScreen(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(chat.title, chat.id, chat.kind, size = 46.dp)
+                        Avatar(chat.title, chat.id, chat.kind, size = 46.dp, uid = chat.peerUid)
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text(chat.displayTitle(), fontWeight = FontWeight.Medium, fontSize = 16.sp)
