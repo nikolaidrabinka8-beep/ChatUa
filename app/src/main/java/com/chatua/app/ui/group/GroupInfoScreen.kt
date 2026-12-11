@@ -170,7 +170,7 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                                     TextButton(onClick = {
                                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = "text/plain"
-                                            putExtra(android.content.Intent.EXTRA_TEXT, context.getString(R.string.share_text, c.title, link))
+                                            putExtra(android.content.Intent.EXTRA_TEXT, context.getString(R.string.invite_share_text, c.title, link))
                                         }
                                         context.startActivity(android.content.Intent.createChooser(send, null))
                                     }) { Text(stringResource(R.string.share_link)) }

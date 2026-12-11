@@ -254,7 +254,7 @@
     <string name="new_link">Створити нове</string>
     <string name="revoke_link">Скасувати</string>
     <string name="link_copied">Посилання скопійовано</string>
-    <string name="share_text">Приєднуйтесь до «%1$s» у ChatUa: %2$s</string>
+    <string name="invite_share_text">Приєднуйтесь до «%1$s» у ChatUa: %2$s</string>
     <string name="public_name">Публічне ім’я</string>
     <string name="public_name_hint">Будь-хто знайде за @ім’ям і зможе приєднатися</string>
     <string name="make_private">Зробити приватною</string>

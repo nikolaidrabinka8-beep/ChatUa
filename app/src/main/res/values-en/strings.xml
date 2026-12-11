@@ -250,7 +250,7 @@
     <string name="new_link">Create new</string>
     <string name="revoke_link">Revoke</string>
     <string name="link_copied">Link copied</string>
-    <string name="share_text">Join “%1$s” in ChatUa: %2$s</string>
+    <string name="invite_share_text">Join “%1$s” in ChatUa: %2$s</string>
     <string name="public_name">Public name</string>
     <string name="public_name_hint">Anyone can find it by @name and join</string>
     <string name="make_private">Make private</string>
