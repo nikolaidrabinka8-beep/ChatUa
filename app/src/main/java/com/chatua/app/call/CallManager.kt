@@ -315,7 +315,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         remoteSet = false
         pendingRemote.clear()
         pendingLocal.clear()
-        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+        val config = PeerConnection.RTCConfiguration(iceServers()).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         val conn = factory.createPeerConnection(config, object : PeerConnection.Observer {
