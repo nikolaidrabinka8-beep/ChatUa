@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     /** remoteId чата из уведомления, который нужно открыть. */
     private val openRemoteChat = MutableStateFlow<String?>(null)
 
+    /** Ссылка-приглашение из deep link или ручной ввод: "" — просто открыть диалог. */
+    private val joinRequest = MutableStateFlow<String?>(null)
+
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -62,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openRemoteChat.value = intent.getStringExtra(ChatUaMessagingService.EXTRA_CHAT)
+        intent.data?.takeIf { it.scheme == "chatua" }?.let { joinRequest.value = it.toString() }
     }
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         openRemoteChat.value = intent?.getStringExtra(ChatUaMessagingService.EXTRA_CHAT)
+        intent?.data?.takeIf { it.scheme == "chatua" }?.let { joinRequest.value = it.toString() }
 
         val container = (application as ChatUaApp).container
         val settings = container.settings
@@ -148,11 +153,20 @@ class MainActivity : ComponentActivity() {
                         openRemoteChat.value = null
                         if (chat != null) nav.navigate("chat/${chat.id}") { launchSingleTop = true }
                     }
+                    val join by joinRequest.collectAsStateWithLifecycle()
+                    join?.let { link ->
+                        com.chatua.app.ui.group.JoinHost(
+                            initial = link.ifBlank { null },
+                            onClose = { joinRequest.value = null },
+                            onOpenChat = { id -> nav.navigate("chat/$id") { popUpTo("home") } },
+                        )
+                    }
                     NavHost(navController = nav, startDestination = "home") {
                         composable("home") {
                             HomeScreen(
                                 onOpenChat = { nav.navigate("chat/$it") },
                                 onCreate = { nav.navigate("create/$it") },
+                                onJoin = { joinRequest.value = "" },
                             )
                         }
                         composable(

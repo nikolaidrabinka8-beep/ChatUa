@@ -15,7 +15,12 @@ data class GroupInfo(
     val ownerId: String,
     val members: List<GroupMember>,
     val memberPerms: Int,
+    val publicName: String = "",
+    val inviteCode: String = "",
 )
+
+/** Что скрыто за ссылкой-приглашением или публичным именем. */
+data class LinkInfo(val key: String, val chatId: String, val title: String, val type: String, val alreadyIn: Boolean = false)
 
 data class FoundUser(val uid: String, val name: String, val username: String)
 
@@ -28,6 +33,8 @@ object GroupCodec {
         "ban" to Rights.BAN,
         "invite" to Rights.INVITE,
         "addAdmins" to Rights.ADD_ADMINS,
+        "pin" to Rights.PIN,
+        "edit" to Rights.EDIT,
     )
 
     fun rightsToMap(bits: Int): Map<String, Boolean> = keys.associate { (k, b) -> k to ((bits and b) != 0) }

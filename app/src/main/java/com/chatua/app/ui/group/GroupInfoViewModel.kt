@@ -72,6 +72,9 @@ class GroupInfoViewModel(app: Application, saved: SavedStateHandle) : AndroidVie
     fun setAdmin(uid: String, rights: Int?, onDone: (String?) -> Unit) = run(onDone) { backend.setAdmin(it, uid, rights) }
     fun transfer(uid: String, onDone: (String?) -> Unit) = run(onDone) { backend.transferOwnership(it, uid) }
     fun setPerms(perms: Int, onDone: (String?) -> Unit) = run(onDone) { backend.setMemberPerms(it, perms) }
+    fun createInvite(oldCode: String, onDone: (String?) -> Unit) = run(onDone) { backend.createInvite(it, oldCode).second }
+    fun revokeInvite(oldCode: String, onDone: (String?) -> Unit) = run(onDone) { backend.revokeInvite(it, oldCode) }
+    fun setPublicName(name: String, old: String, onDone: (String?) -> Unit) = run(onDone) { backend.setPublicName(it, name, old) }
     fun leave(onDone: (String?) -> Unit) = run(onDone) { backend.leaveGroup(it) }
     fun delete(onDone: (String?) -> Unit) = run(onDone) { backend.deleteGroup(it) }
 }

@@ -33,6 +33,7 @@ data class PeerStatus(
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val repo = (app as ChatUaApp).container.repository
+    private val backend = (app as ChatUaApp).container.backend
     private val chatId: Long = checkNotNull(savedState.get<Long>("chatId"))
     private var lastTypingSent = 0L
 
@@ -85,6 +86,11 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
             file.delete()
             if (error != null) onError(error)
         }
+    }
+
+    fun pin(message: MessageEntity?) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.setPinned(c, message) }
     }
 
     fun edit(message: MessageEntity, text: String) {

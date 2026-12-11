@@ -236,4 +236,44 @@
         <item>Hmm, let’s think about it together.</item>
         <item>Yeah, go on 🙂</item>
     </string-array>
+    <string name="err_public_name">Name: 5–32 chars, latin letters, digits and _, must start with a letter</string>
+    <string name="err_name_taken">This name is already taken</string>
+    <string name="err_link_invalid">The link is invalid or expired</string>
+    <string name="menu_pin">Pin</string>
+    <string name="menu_unpin">Unpin</string>
+    <string name="pinned_message">Pinned message</string>
+    <string name="right_pin">Pin messages</string>
+    <string name="right_edit">Edit others’ messages</string>
+    <string name="invite_link">Invite link</string>
+    <string name="copy_link">Copy</string>
+    <string name="share_link">Share</string>
+    <string name="new_link">Create new</string>
+    <string name="revoke_link">Revoke</string>
+    <string name="link_copied">Link copied</string>
+    <string name="share_text">Join “%1$s” in ChatUa: %2$s</string>
+    <string name="public_name">Public name</string>
+    <string name="public_name_hint">Anyone can find it by @name and join</string>
+    <string name="make_private">Make private</string>
+    <string name="join_by_link">Join via link</string>
+    <string name="join_hint">Link or @name</string>
+    <string name="join_title">Join?</string>
+    <string name="join_btn">Join</string>
+    <string name="open_btn">Open</string>
+    <string name="already_in">You are already here</string>
+    <string name="call">Call</string>
+    <string name="call_calling">Calling…</string>
+    <string name="call_incoming">Incoming call</string>
+    <string name="call_connecting">Connecting…</string>
+    <string name="call_connected">In call</string>
+    <string name="call_ended">Call ended</string>
+    <string name="call_declined">Declined</string>
+    <string name="call_no_answer">No answer</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_hangup">Hang up</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_need_mic">Microphone permission is required</string>
+    <string name="call_unavailable">Calls unavailable</string>
+    <string name="call_busy">Line busy</string>
 </resources>

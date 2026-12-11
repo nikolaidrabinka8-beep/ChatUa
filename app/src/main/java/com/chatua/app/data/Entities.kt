@@ -43,6 +43,10 @@ data class ChatEntity(
     val rights: Int = 0,
     val memberPerms: Int = MemberPerms.ALL,
     val memberCount: Int = 0,
+    /** Закреплённое сообщение группы/канала и публичное имя (@name). */
+    val pinnedRemoteId: String? = null,
+    val pinnedText: String = "",
+    val publicName: String = "",
 )
 
 @Entity(
@@ -90,7 +94,9 @@ object Rights {
     const val ADD_ADMINS = 32
     const val OWNER = 64
     const val ADMIN = 128
-    const val ADMIN_ALL = 1 or 2 or 4 or 8 or 16 or 32 or 128
+    const val PIN = 256
+    const val EDIT = 512
+    const val ADMIN_ALL = 1 or 2 or 4 or 8 or 16 or 32 or 128 or 256 or 512
 }
 
 /** Что разрешено обычным участникам группы. */

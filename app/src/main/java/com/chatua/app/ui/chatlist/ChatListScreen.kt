@@ -71,6 +71,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 fun ChatListScreen(
     onOpenChat: (Long) -> Unit,
     onCreate: (Int) -> Unit = {},
+    onJoin: () -> Unit = {},
     bottomInset: Dp = 0.dp,
     vm: ChatListViewModel = viewModel(),
 ) {
@@ -209,6 +210,7 @@ fun ChatListScreen(
                     TextButton(onClick = { showMenu = false; showNewChat = true }) { Text(stringResource(R.string.new_chat)) }
                     TextButton(onClick = { showMenu = false; onCreate(ChatKind.GROUP) }) { Text(stringResource(R.string.new_group)) }
                     TextButton(onClick = { showMenu = false; onCreate(ChatKind.BROADCAST) }) { Text(stringResource(R.string.new_channel)) }
+                    TextButton(onClick = { showMenu = false; onJoin() }) { Text(stringResource(R.string.join_by_link)) }
                 }
             },
             confirmButton = {},

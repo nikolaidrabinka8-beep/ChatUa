@@ -356,6 +356,10 @@ class FirebaseBackend(
             }
             val memberPerms = GroupCodec.permsFromMap(doc.get("perms") as? Map<*, *>)
             val description = doc.getString("description").orEmpty()
+            val pinnedMap = doc.get("pinned") as? Map<*, *>
+            val pinnedId = pinnedMap?.get("id") as? String
+            val pinnedText = (pinnedMap?.get("text") as? String).orEmpty()
+            val publicName = doc.getString("publicName").orEmpty()
 
             val readAt = doc.get("readAt") as? Map<*, *>
             val myRead = (readAt?.get(uid) as? Timestamp)?.toDate()?.time ?: 0L
@@ -380,6 +384,9 @@ class FirebaseBackend(
                         rights = myRights,
                         memberPerms = memberPerms,
                         memberCount = members.size,
+                        pinnedRemoteId = pinnedId,
+                        pinnedText = pinnedText,
+                        publicName = publicName,
                     )
                 )
             } else {
@@ -394,6 +401,9 @@ class FirebaseBackend(
                         rights = myRights,
                         memberPerms = memberPerms,
                         memberCount = members.size,
+                        pinnedRemoteId = pinnedId,
+                        pinnedText = pinnedText,
+                        publicName = publicName,
                         readAt = maxOf(existing.readAt, myRead),
                         peerReadAt = maxOf(existing.peerReadAt, peerRead),
                     )
@@ -689,7 +699,8 @@ class FirebaseBackend(
 
     /** Изменить своё сообщение. Локально меняется сразу, в облаке — в фоне. */
     suspend fun editMessage(chat: ChatEntity, message: MessageEntity, newText: String) {
-        if (!message.isOutgoing || newText == message.text) return
+        if (newText == message.text) return
+        if (!message.isOutgoing && !(chat.isGroupLike && chat.can(Rights.EDIT))) return
         dao.updateMessage(message.copy(text = newText, edited = true))
         val last = dao.lastMessage(chat.id)
         if (last != null) dao.updateLast(chat.id, last.text, last.timestamp, 0)
@@ -917,6 +928,8 @@ class FirebaseBackend(
                     ownerId = ownerId,
                     members = members,
                     memberPerms = GroupCodec.permsFromMap(snap.get("perms") as? Map<*, *>),
+                    publicName = snap.getString("publicName").orEmpty(),
+                    inviteCode = snap.getString("inviteCode").orEmpty(),
                 ),
             )
         }
@@ -1021,6 +1034,148 @@ class FirebaseBackend(
             }
         } catch (e: Exception) {
             errorText(e)
+        }
+    }
+
+    // ---------- Закреп ----------
+    suspend fun setPinned(chat: ChatEntity, message: MessageEntity?): String? = updateChatDoc(
+        chat,
+        mapOf(
+            "pinned" to if (message?.remoteId == null) FieldValue.delete()
+            else mapOf("id" to message.remoteId, "text" to message.text.take(120).ifBlank { "…" }),
+        ),
+    )
+
+    // ---------- Ссылки-приглашения и публичные имена ----------
+    private val nameRegex = Regex("^[a-z][a-z0-9_]{4,31}$")
+
+    private fun randomCode(): String {
+        val alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        val rnd = java.security.SecureRandom()
+        return (1..12).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
+    }
+
+    /** Создаёт новую ссылку-приглашение (старая перестаёт работать). Возвращает (код, ошибка). */
+    suspend fun createInvite(chat: ChatEntity, oldCode: String): Pair<String?, String?> {
+        val remote = chat.remoteId ?: return null to null
+        return try {
+            withTimeout<Pair<String?, String?>>(15_000) {
+                val db = requireDb()
+                val code = randomCode()
+                val batch = db.batch()
+                batch.set(
+                    db.collection("links").document("i_$code"),
+                    mapOf("chatId" to remote, "title" to chat.title, "type" to if (chat.kind == ChatKind.BROADCAST) "channel" else "group"),
+                )
+                if (oldCode.isNotEmpty()) batch.delete(db.collection("links").document("i_$oldCode"))
+                batch.update(db.collection("chats").document(remote), "inviteCode", code)
+                batch.commit().await()
+                code to null
+            }
+        } catch (e: Exception) {
+            null to errorText(e)
+        }
+    }
+
+    suspend fun revokeInvite(chat: ChatEntity, oldCode: String): String? {
+        val remote = chat.remoteId ?: return null
+        return try {
+            withTimeout<String?>(15_000) {
+                val db = requireDb()
+                val batch = db.batch()
+                batch.delete(db.collection("links").document("i_$oldCode"))
+                batch.update(db.collection("chats").document(remote), "inviteCode", FieldValue.delete())
+                batch.commit().await()
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    /** Публичное имя группы или канала (только владелец). Пустая строка — сделать приватным. */
+    suspend fun setPublicName(chat: ChatEntity, raw: String, oldName: String): String? {
+        val remote = chat.remoteId ?: return null
+        val name = raw.trim().removePrefix("@").lowercase()
+        if (name.isNotEmpty() && !nameRegex.matches(name)) return s(R.string.err_public_name)
+        return try {
+            withTimeout<String?>(15_000) {
+                val db = requireDb()
+                if (name.isNotEmpty() && name != oldName &&
+                    db.collection("links").document("n_$name").get().await().exists()
+                ) return@withTimeout s(R.string.err_name_taken)
+                val batch = db.batch()
+                if (name.isNotEmpty()) {
+                    batch.set(
+                        db.collection("links").document("n_$name"),
+                        mapOf("chatId" to remote, "title" to chat.title, "type" to if (chat.kind == ChatKind.BROADCAST) "channel" else "group"),
+                    )
+                }
+                if (oldName.isNotEmpty() && oldName != name) batch.delete(db.collection("links").document("n_$oldName"))
+                batch.update(
+                    db.collection("chats").document(remote),
+                    "publicName", if (name.isEmpty()) FieldValue.delete() else name,
+                )
+                batch.commit().await()
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    /** Разбирает ссылку (chatua://join/КОД), @имя или голый код и находит группу. */
+    suspend fun resolveLink(raw: String): Pair<LinkInfo?, String?> {
+        if (!isConfigured) return null to s(R.string.err_sign_in_first)
+        val text = raw.trim()
+        val key = when {
+            text.startsWith("@") -> "n_" + text.removePrefix("@").lowercase()
+            text.contains("/") -> "i_" + text.trimEnd('/').substringAfterLast('/')
+            nameRegex.matches(text.lowercase()) && text.all { it.isLowerCase() || it.isDigit() || it == '_' } -> "n_" + text
+            else -> "i_$text"
+        }
+        return try {
+            withTimeout<Pair<LinkInfo?, String?>>(12_000) {
+                val snap = requireDb().collection("links").document(key).get().await()
+                if (!snap.exists()) return@withTimeout null to s(R.string.err_link_invalid)
+                val chatId = snap.getString("chatId").orEmpty()
+                val info = LinkInfo(
+                    key = key,
+                    chatId = chatId,
+                    title = snap.getString("title").orEmpty(),
+                    type = snap.getString("type").orEmpty(),
+                    alreadyIn = dao.getChatByRemoteId(chatId) != null,
+                )
+                info to null
+            }
+        } catch (e: Exception) {
+            null to errorText(e)
+        }
+    }
+
+    /** Вступает по ссылке; возвращает локальный id чата, когда тот появился. */
+    suspend fun joinByLink(info: LinkInfo): Pair<Long?, String?> {
+        val me = _user.value ?: return null to s(R.string.err_sign_in_first)
+        dao.getChatByRemoteId(info.chatId)?.let { return it.id to null }
+        return try {
+            withTimeout<Pair<Long?, String?>>(25_000) {
+                requireDb().collection("chats").document(info.chatId).update(
+                    mapOf(
+                        "members" to FieldValue.arrayUnion(me.uid),
+                        "memberNames.${me.uid}" to me.name,
+                        "memberUsernames.${me.uid}" to _profile.value?.username.orEmpty(),
+                        "joinVia" to info.key,
+                    ),
+                ).await()
+                var id: Long? = null
+                while (id == null) {
+                    id = dao.getChatByRemoteId(info.chatId)?.id
+                    if (id == null) kotlinx.coroutines.delay(300)
+                }
+                id to null
+            }
+        } catch (e: Exception) {
+            null to errorText(e)
         }
     }
 

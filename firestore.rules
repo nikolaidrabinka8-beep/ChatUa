@@ -61,6 +61,31 @@ service cloud.firestore {
         || !('mediaType' in request.resource.data) || request.resource.data.mediaType == 0;
     }
 
+    // Ссылки-приглашения (i_<код>) и публичные имена (n_<имя>): читать может любой вошедший,
+    // создавать и удалять — владелец (имена) или админ с правом «приглашать» (коды).
+    function linkAdmin(key, chatId) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return key.matches('n_.*') ? isOwner(chat) : right(chat, 'invite');
+    }
+    match /links/{key} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null && linkAdmin(key, request.resource.data.chatId);
+      allow delete: if request.auth != null && linkAdmin(key, resource.data.chatId);
+    }
+
+    // Аудиозвонки: документ звонка и ICE-кандидаты видят только двое участников.
+    match /calls/{callId} {
+      allow create: if request.auth != null && request.resource.data.callerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null
+        && (resource.data.callerId == request.auth.uid || resource.data.calleeId == request.auth.uid);
+      match /candidates/{cid} {
+        allow read, create: if request.auth != null
+          && (get(/databases/$(database)/documents/calls/$(callId)).data.callerId == request.auth.uid
+              || get(/databases/$(database)/documents/calls/$(callId)).data.calleeId == request.auth.uid);
+        allow delete: if false;
+      }
+    }
+
     match /chats/{chatId} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
 
@@ -75,10 +100,12 @@ service cloud.firestore {
         );
 
       allow update: if request.auth != null
-        && request.auth.uid in resource.data.members
+        && (request.auth.uid in resource.data.members
+            || (isGroup(resource.data) && joinAllowed(resource.data, request.resource.data, chatId)))
         && (
           // Чат 1 на 1: участники не меняются.
           (!isGroup(resource.data) && request.resource.data.members == resource.data.members)
+          || (isGroup(resource.data) && !(request.auth.uid in resource.data.members))
           || (isGroup(resource.data) && groupChangeAllowed(resource.data, request.resource.data))
         );
 
@@ -93,9 +120,10 @@ service cloud.firestore {
           && request.resource.data.senderId == request.auth.uid
           && canPost(get(/databases/$(database)/documents/chats/$(chatId)).data)
           && mediaOk(get(/databases/$(database)/documents/chats/$(chatId)).data);
-        // Править можно только свой текст: автор и время не меняются.
+        // Править можно свой текст, а чужой — админу с правом «редактировать»; автор и время не меняются.
         allow update: if request.auth != null
-          && resource.data.senderId == request.auth.uid
+          && (resource.data.senderId == request.auth.uid
+              || right(get(/databases/$(database)/documents/chats/$(chatId)).data, 'edit'))
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.timestamp == resource.data.timestamp;
         // Удалить своё; чужое — админ с правом «удалять сообщения».
@@ -105,12 +133,27 @@ service cloud.firestore {
       }
     }
 
+    // Вступление по ссылке: чужак добавляет только себя; ключ ссылки в joinVia должен вести в эту группу.
+    function joinAllowed(old, nw, chatId) {
+      return nw.diff(old).affectedKeys().hasOnly(['members', 'memberNames', 'memberUsernames', 'joinVia'])
+        && nw.members.toSet().difference(old.members.toSet()) == [request.auth.uid].toSet()
+        && old.members.toSet().difference(nw.members.toSet()).size() == 0
+        && nw.members.size() <= 200
+        && exists(/databases/$(database)/documents/links/$(nw.joinVia))
+        && get(/databases/$(database)/documents/links/$(nw.joinVia)).data.chatId == chatId;
+    }
+
     function groupChangeAllowed(old, nw) {
       let changed = nw.diff(old).affectedKeys();
       let removed = old.members.toSet().difference(nw.members.toSet());
       return
         // Любой участник: «печатает» и отметки о прочтении.
         changed.hasOnly(['typing', 'readAt'])
+        // Закреплённое сообщение и ссылка-приглашение.
+        || (changed.hasOnly(['pinned']) && right(old, 'pin'))
+        || (changed.hasOnly(['inviteCode']) && right(old, 'invite'))
+        // Публичное имя — только владелец.
+        || (changed.hasOnly(['publicName']) && isOwner(old))
         // Название, описание, фото.
         || (changed.hasOnly(['title', 'description', 'photoV']) && right(old, 'changeInfo'))
         // Права обычных участников группы.

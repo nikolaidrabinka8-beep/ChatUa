@@ -76,6 +76,7 @@ private sealed interface Dlg {
     data object Edit : Dlg
     data object Add : Dlg
     data object PhotoMenu : Dlg
+    data object PublicName : Dlg
     data object Leave : Dlg
     data object Delete : Dlg
     data class Member(val m: GroupMember) : Dlg
@@ -147,6 +148,53 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
             }
 
             val desc = info?.description?.ifBlank { null } ?: c.description.ifBlank { null }
+            // Ссылка-приглашение и публичное имя.
+            if (c.can(Rights.INVITE) || c.isOwner) {
+                val code = info?.inviteCode.orEmpty()
+                val link = "chatua://join/$code"
+                val publicName = info?.publicName ?: c.publicName
+                Card {
+                    Column(Modifier.padding(16.dp)) {
+                        if (c.can(Rights.INVITE)) {
+                            Text(stringResource(R.string.invite_link), color = colors.accentText, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            if (code.isEmpty()) {
+                                TextButton(onClick = { vm.createInvite("", done) }) { Text(stringResource(R.string.new_link)) }
+                            } else {
+                                Text(link, fontSize = 15.sp, modifier = Modifier.padding(vertical = 6.dp))
+                                Row {
+                                    TextButton(onClick = {
+                                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("link", link))
+                                        Toast.makeText(context, context.getString(R.string.link_copied), Toast.LENGTH_SHORT).show()
+                                    }) { Text(stringResource(R.string.copy_link)) }
+                                    TextButton(onClick = {
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(android.content.Intent.EXTRA_TEXT, context.getString(R.string.share_text, c.title, link))
+                                        }
+                                        context.startActivity(android.content.Intent.createChooser(send, null))
+                                    }) { Text(stringResource(R.string.share_link)) }
+                                    TextButton(onClick = { vm.createInvite(code, done) }) { Text(stringResource(R.string.new_link)) }
+                                }
+                            }
+                        }
+                        if (c.isOwner) {
+                            if (c.can(Rights.INVITE)) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = colors.meta.copy(alpha = 0.1f))
+                            Row(Modifier.fillMaxWidth().clickable { dialog = Dlg.PublicName }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.public_name), color = colors.accentText, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                    Text(
+                                        if (publicName.isNotEmpty()) "@$publicName" else stringResource(R.string.public_name_hint),
+                                        fontSize = 15.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
             if (desc != null) {
                 Card {
                     Column(Modifier.padding(16.dp)) {
@@ -241,6 +289,32 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
             confirmButton = {},
             dismissButton = { TextButton(onClick = { dialog = Dlg.None }) { Text(stringResource(R.string.cancel)) } },
         )
+        Dlg.PublicName -> {
+            val old = info?.publicName ?: c.publicName
+            var t by remember { mutableStateOf(old) }
+            AlertDialog(
+                onDismissRequest = { dialog = Dlg.None },
+                title = { Text(stringResource(R.string.public_name)) },
+                text = {
+                    Column {
+                        OutlinedTextField(t, { t = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(32) },
+                            singleLine = true, prefix = { Text("@") })
+                        Text(stringResource(R.string.public_name_hint), color = colors.meta, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        if (old.isNotEmpty()) {
+                            TextButton(onClick = { dialog = Dlg.None; vm.setPublicName("", old, done) }) {
+                                Text(stringResource(R.string.make_private), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = t.isNotBlank() && t != old, onClick = { dialog = Dlg.None; vm.setPublicName(t, old, done) }) {
+                        Text(stringResource(R.string.save))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { dialog = Dlg.None }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
         Dlg.Edit -> {
             var t by remember { mutableStateOf(info?.title ?: c.title) }
             var ds by remember { mutableStateOf(info?.description ?: c.description) }
@@ -334,6 +408,8 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                 add(R.string.right_ban to Rights.BAN)
                 add(R.string.right_invite to Rights.INVITE)
                 add(R.string.right_add_admins to Rights.ADD_ADMINS)
+                add(R.string.right_pin to Rights.PIN)
+                add(R.string.right_edit to Rights.EDIT)
             }.filter { (_, bit) -> c.can(bit) } // нельзя выдать то, чего нет у самого
             var bits by remember { mutableStateOf(if (m.role == 1) m.rights else Rights.ADMIN) }
             AlertDialog(

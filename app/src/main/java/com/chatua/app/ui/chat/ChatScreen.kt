@@ -276,6 +276,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
+          Column {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.appBar,
@@ -309,6 +310,25 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                     }
                 },
             )
+            val pinnedId = current?.pinnedRemoteId
+            if (groupLike && pinnedId != null) {
+                Surface(
+                    color = colors.inputBar,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val index = rows.indexOfFirst { it is ChatRow.Msg && it.message.remoteId == pinnedId }
+                        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                    },
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(3.dp).height(30.dp).background(colors.accentText, RoundedCornerShape(2.dp)))
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(stringResource(R.string.pinned_message), color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(current?.pinnedText.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+          }
         },
         bottomBar = {
             if (readOnly) {
@@ -410,7 +430,14 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             val message = row.message
                             MessageBubble(
                                 message = message,
-                                canEdit = message.isOutgoing && current?.kind != ChatKind.CHANNEL,
+                                canEdit = (message.isOutgoing && current?.kind != ChatKind.CHANNEL) ||
+                                    (groupLike && current?.can(Rights.EDIT) == true),
+                                pinState = when {
+                                    !groupLike || current?.can(Rights.PIN) != true || message.remoteId == null -> 0
+                                    current?.pinnedRemoteId == message.remoteId -> 2
+                                    else -> 1
+                                },
+                                onPin = { vm.pin(if (current?.pinnedRemoteId == message.remoteId) null else message) },
                                 showSender = current?.kind == ChatKind.GROUP,
                                 canDelete = message.isOutgoing || message.remoteId == null ||
                                     (groupLike && current?.can(Rights.DELETE) == true),
@@ -461,6 +488,8 @@ private fun DayChip(label: String) {
 private fun MessageBubble(
     message: MessageEntity,
     canEdit: Boolean,
+    pinState: Int,
+    onPin: () -> Unit,
     showSender: Boolean,
     canDelete: Boolean,
     onReply: () -> Unit,
@@ -597,6 +626,15 @@ private fun MessageBubble(
                         menu = false
                     },
                 )
+                if (pinState != 0) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (pinState == 2) R.string.menu_unpin else R.string.menu_pin)) },
+                        onClick = {
+                            onPin()
+                            menu = false
+                        },
+                    )
+                }
                 if (canEdit) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_edit)) },

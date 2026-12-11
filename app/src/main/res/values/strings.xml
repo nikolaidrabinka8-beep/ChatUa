@@ -240,4 +240,44 @@
         <item>Гм, давай подумаємо над цим разом.</item>
         <item>Ага, продовжуй 🙂</item>
     </string-array>
+    <string name="err_public_name">Ім’я: 5–32 символи, латиниця, цифри та _, починається з літери</string>
+    <string name="err_name_taken">Це ім’я вже зайняте</string>
+    <string name="err_link_invalid">Посилання недійсне або застаріле</string>
+    <string name="menu_pin">Закріпити</string>
+    <string name="menu_unpin">Відкріпити</string>
+    <string name="pinned_message">Закріплене повідомлення</string>
+    <string name="right_pin">Закріплювати повідомлення</string>
+    <string name="right_edit">Редагувати чужі повідомлення</string>
+    <string name="invite_link">Посилання-запрошення</string>
+    <string name="copy_link">Копіювати</string>
+    <string name="share_link">Поділитися</string>
+    <string name="new_link">Створити нове</string>
+    <string name="revoke_link">Скасувати</string>
+    <string name="link_copied">Посилання скопійовано</string>
+    <string name="share_text">Приєднуйтесь до «%1$s» у ChatUa: %2$s</string>
+    <string name="public_name">Публічне ім’я</string>
+    <string name="public_name_hint">Будь-хто знайде за @ім’ям і зможе приєднатися</string>
+    <string name="make_private">Зробити приватною</string>
+    <string name="join_by_link">Приєднатися за посиланням</string>
+    <string name="join_hint">Посилання або @ім’я</string>
+    <string name="join_title">Приєднатися?</string>
+    <string name="join_btn">Приєднатися</string>
+    <string name="open_btn">Відкрити</string>
+    <string name="already_in">Ви вже тут</string>
+    <string name="call">Дзвінок</string>
+    <string name="call_calling">Дзвінок…</string>
+    <string name="call_incoming">Вхідний дзвінок</string>
+    <string name="call_connecting">З’єднання…</string>
+    <string name="call_connected">Розмова</string>
+    <string name="call_ended">Дзвінок завершено</string>
+    <string name="call_declined">Відхилено</string>
+    <string name="call_no_answer">Немає відповіді</string>
+    <string name="call_answer">Відповісти</string>
+    <string name="call_decline">Відхилити</string>
+    <string name="call_hangup">Завершити</string>
+    <string name="call_mute">Мікрофон</string>
+    <string name="call_speaker">Динамік</string>
+    <string name="call_need_mic">Потрібен дозвіл на мікрофон</string>
+    <string name="call_unavailable">Дзвінок недоступний</string>
+    <string name="call_busy">Лінія зайнята</string>
 </resources>
