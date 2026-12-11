@@ -100,6 +100,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chatua.app.data.ChatKind
+import com.chatua.app.data.Rights
+import com.chatua.app.data.can
+import com.chatua.app.data.canPost
+import com.chatua.app.data.canSendMedia
+import com.chatua.app.data.isGroupLike
 import com.chatua.app.data.MessageEntity
 import com.chatua.app.ui.Avatar
 import com.chatua.app.ui.dayOf
@@ -143,7 +148,7 @@ private fun statusLine(context: Context, status: PeerStatus): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatViewModel = viewModel()) {
     val chat by vm.chat.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val botTyping by vm.isTyping.collectAsStateWithLifecycle()
@@ -253,7 +258,13 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
 
     val current = chat
     val cloud = current?.remoteId != null
+    val groupLike = current?.isGroupLike == true
+    val readOnly = current != null && (current.kind == ChatKind.CHANNEL || (groupLike && !current.canPost()))
     val subtitle = when {
+        groupLike -> context.resources.getQuantityString(
+            if (current?.kind == ChatKind.BROADCAST) R.plurals.subscribers_count else R.plurals.members_count,
+            current?.memberCount ?: 0, current?.memberCount ?: 0,
+        )
         cloud && status.typing -> context.getString(R.string.status_typing)
         !cloud && botTyping -> context.getString(R.string.status_typing)
         cloud -> statusLine(context, status)
@@ -277,7 +288,10 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                     }
                 },
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (groupLike && current != null) Modifier.clickable { onOpenInfo(current.id) } else Modifier,
+                    ) {
                         if (current != null) {
                             Avatar(current.title, current.id, current.kind, size = 40.dp, uid = current.peerUid)
                         }
@@ -297,10 +311,10 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
             )
         },
         bottomBar = {
-            if (current?.kind == ChatKind.CHANNEL) {
+            if (readOnly) {
                 Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        stringResource(R.string.channel_readonly),
+                        stringResource(if (current?.kind == ChatKind.GROUP) R.string.group_admins_only else R.string.channel_readonly),
                         color = colors.meta,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -354,7 +368,12 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                         onToggleMode = {
                             recMode = if (recMode == MediaType.VOICE) MediaType.VIDEO else MediaType.VOICE
                         },
-                        onRecordStart = { startRecording(recMode) },
+                        onRecordStart = {
+                            if (current?.canSendMedia() == false) {
+                                android.widget.Toast.makeText(context, context.getString(R.string.media_off), android.widget.Toast.LENGTH_SHORT).show()
+                                false
+                            } else startRecording(recMode)
+                        },
                         onRecordDrag = { cancelHint = it },
                         onRecordEnd = { endRecording(it) },
                         value = input,
@@ -392,6 +411,9 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
                             MessageBubble(
                                 message = message,
                                 canEdit = message.isOutgoing && current?.kind != ChatKind.CHANNEL,
+                                showSender = current?.kind == ChatKind.GROUP,
+                                canDelete = message.isOutgoing || message.remoteId == null ||
+                                    (groupLike && current?.can(Rights.DELETE) == true),
                                 onReply = {
                                     replyTo = message
                                     editing = null
@@ -439,6 +461,8 @@ private fun DayChip(label: String) {
 private fun MessageBubble(
     message: MessageEntity,
     canEdit: Boolean,
+    showSender: Boolean,
+    canDelete: Boolean,
     onReply: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -479,6 +503,15 @@ private fun MessageBubble(
                     .combinedClickable(onClick = {}, onLongClick = { menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    if (showSender && !message.isOutgoing && !message.senderName.isNullOrBlank()) {
+                        Text(
+                            message.senderName.orEmpty(),
+                            color = colors.accentText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
                     val quote = message.replyText
                     if (quote != null) {
                         Row(
@@ -574,7 +607,7 @@ private fun MessageBubble(
                     )
                 }
                 // Чужие сообщения в облачном чате удалить нельзя (правила Firestore).
-                if (message.isOutgoing || message.remoteId == null) {
+                if (canDelete) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_delete)) },
                         onClick = {

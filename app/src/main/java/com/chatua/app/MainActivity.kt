@@ -37,6 +37,8 @@ import androidx.navigation.navArgument
 import com.chatua.app.ui.auth.AuthScreen
 import com.chatua.app.ui.chat.ChatScreen
 import com.chatua.app.ui.home.HomeScreen
+import com.chatua.app.ui.group.CreateGroupScreen
+import com.chatua.app.ui.group.GroupInfoScreen
 import com.chatua.app.ui.theme.ChatUaTheme
 
 class MainActivity : ComponentActivity() {
@@ -148,13 +150,39 @@ class MainActivity : ComponentActivity() {
                     }
                     NavHost(navController = nav, startDestination = "home") {
                         composable("home") {
-                            HomeScreen(onOpenChat = { nav.navigate("chat/$it") })
+                            HomeScreen(
+                                onOpenChat = { nav.navigate("chat/$it") },
+                                onCreate = { nav.navigate("create/$it") },
+                            )
                         }
                         composable(
                             route = "chat/{chatId}",
                             arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
                         ) {
-                            ChatScreen(onBack = { nav.popBackStack() })
+                            ChatScreen(
+                                onBack = { nav.popBackStack() },
+                                onOpenInfo = { id -> nav.navigate("info/$id") },
+                            )
+                        }
+                        composable(
+                            route = "info/{chatId}",
+                            arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
+                        ) {
+                            GroupInfoScreen(
+                                onBack = { nav.popBackStack() },
+                                onLeft = { nav.popBackStack("home", false) },
+                            )
+                        }
+                        composable(
+                            route = "create/{kind}",
+                            arguments = listOf(navArgument("kind") { type = NavType.IntType }),
+                        ) {
+                            CreateGroupScreen(
+                                onBack = { nav.popBackStack() },
+                                onCreated = { id ->
+                                    nav.navigate("chat/$id") { popUpTo("home") }
+                                },
+                            )
                         }
                     }
                 }

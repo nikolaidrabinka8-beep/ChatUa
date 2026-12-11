@@ -329,10 +329,33 @@ class FirebaseBackend(
             seen += remoteId
 
             val members = (doc.get("members") as? List<*>)?.filterIsInstance<String>() ?: continue
-            val peerUid = members.firstOrNull { it != uid } ?: uid
+            val type = doc.getString("type")
+            val groupKind = when (type) {
+                "group" -> ChatKind.GROUP
+                "channel" -> ChatKind.BROADCAST
+                else -> null
+            }
+            // Для группы «собеседник» — сама группа: ключ фото g_<id>.
+            val peerUid = if (groupKind != null) "g_$remoteId" else members.firstOrNull { it != uid } ?: uid
             val names = doc.get("memberNames") as? Map<*, *>
             fetchAvatar(peerUid)
-            val title = (names?.get(peerUid) as? String).orEmpty().ifBlank { s(R.string.default_user) }
+            if (groupKind != null) {
+                val remoteV = doc.getLong("photoV") ?: 0L
+                if (remoteV != (knownPhotoV[peerUid] ?: remoteV)) fetchAvatar(peerUid, force = true)
+            }
+            val title = if (groupKind != null) {
+                doc.getString("title").orEmpty().ifBlank { s(R.string.default_user) }
+            } else {
+                (names?.get(peerUid) as? String).orEmpty().ifBlank { s(R.string.default_user) }
+            }
+            val ownerId = doc.getString("ownerId")
+            val myRights = when {
+                groupKind == null -> 0
+                ownerId == uid -> Rights.OWNER or Rights.ADMIN_ALL
+                else -> GroupCodec.rightsFromMap((doc.get("admins") as? Map<*, *>)?.get(uid) as? Map<*, *>)
+            }
+            val memberPerms = GroupCodec.permsFromMap(doc.get("perms") as? Map<*, *>)
+            val description = doc.getString("description").orEmpty()
 
             val readAt = doc.get("readAt") as? Map<*, *>
             val myRead = (readAt?.get(uid) as? Timestamp)?.toDate()?.time ?: 0L
@@ -351,6 +374,12 @@ class FirebaseBackend(
                         readAt = myRead,
                         peerReadAt = peerRead,
                         peerUid = peerUid,
+                        kind = groupKind ?: ChatKind.CONTACT,
+                        description = description,
+                        ownerId = ownerId,
+                        rights = myRights,
+                        memberPerms = memberPerms,
+                        memberCount = members.size,
                     )
                 )
             } else {
@@ -359,6 +388,12 @@ class FirebaseBackend(
                     existing.copy(
                         title = title,
                         peerUid = peerUid,
+                        kind = groupKind ?: existing.kind,
+                        description = description,
+                        ownerId = ownerId,
+                        rights = myRights,
+                        memberPerms = memberPerms,
+                        memberCount = members.size,
                         readAt = maxOf(existing.readAt, myRead),
                         peerReadAt = maxOf(existing.peerReadAt, peerRead),
                     )
@@ -492,6 +527,7 @@ class FirebaseBackend(
                         mediaType = mediaType,
                         mediaPath = mediaPath,
                         durationMs = durationMs,
+                        senderName = doc.getString("senderName"),
                     )
                 )
                 // Уведомление — после сохранения и под защитой: его сбой не должен терять сообщение.
@@ -499,7 +535,8 @@ class FirebaseBackend(
                     runCatching {
                         val chat = dao.getChat(chatId)
                         chat?.remoteId?.let { remote ->
-                            Notifier.showMessage(context, settings, remote, chat.title, text)
+                            val shown = if (chat.kind == ChatKind.GROUP) "${doc.getString("senderName").orEmpty()}: $text" else text
+                            Notifier.showMessage(context, settings, remote, chat.title, shown)
                         }
                     }
                 }
@@ -576,7 +613,7 @@ class FirebaseBackend(
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
         val now = System.currentTimeMillis()
 
-        val replyAuthor = reply?.let { if (it.isOutgoing) me.name else chat.title }
+        val replyAuthor = reply?.let { if (it.isOutgoing) me.name else (it.senderName ?: chat.title) }
         val replyText = reply?.text?.take(120)
 
         dao.insertMessage(
@@ -589,6 +626,7 @@ class FirebaseBackend(
                 replyToRemoteId = reply?.remoteId,
                 replyAuthor = replyAuthor,
                 replyText = replyText,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
             )
         )
         dao.updateLast(chat.id, text, now, 0)
@@ -598,6 +636,7 @@ class FirebaseBackend(
             "text" to text,
             "timestamp" to FieldValue.serverTimestamp(),
         )
+        if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
         if (reply?.remoteId != null) {
             data["replyToId"] = reply.remoteId
             data["replyAuthor"] = replyAuthor.orEmpty()
@@ -628,6 +667,7 @@ class FirebaseBackend(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
             )
         )
         dao.updateLast(chat.id, label, now, 0)
@@ -636,6 +676,7 @@ class FirebaseBackend(
         ref.set(
             mapOf(
                 "senderId" to me.uid,
+                "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
                 "text" to label,
                 "timestamp" to FieldValue.serverTimestamp(),
                 "mediaType" to type,
@@ -662,7 +703,7 @@ class FirebaseBackend(
 
     /** «Печатает…»: пишем в чат момент последнего нажатия клавиши. */
     fun setTyping(chat: ChatEntity) {
-        if (!settings.showTyping.value) return
+        if (!settings.showTyping.value || chat.isGroupLike) return
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         requireDb().collection("chats").document(remoteChat)
@@ -691,7 +732,7 @@ class FirebaseBackend(
     fun observePeer(chat: ChatEntity): Flow<PeerInfo> = callbackFlow {
         val peerUid = chat.peerUid
         val remoteChat = chat.remoteId
-        if (!isConfigured || peerUid == null || remoteChat == null) {
+        if (!isConfigured || peerUid == null || remoteChat == null || chat.isGroupLike) {
             trySend(PeerInfo())
             awaitClose { }
             return@callbackFlow
@@ -746,6 +787,241 @@ class FirebaseBackend(
         if (!settings.sendReadReceipts.value) return
         requireDb().collection("chats").document(remoteChat)
             .update(FieldPath.of("readAt", me.uid), FieldValue.serverTimestamp())
+    }
+
+    // ---------- Группы и каналы ----------
+
+    /** Ищет человека по @username или email (для добавления в группу). Возвращает (человек, ошибка). */
+    suspend fun findUser(raw: String): Pair<FoundUser?, String?> {
+        val me = _user.value ?: return null to s(R.string.err_sign_in_first)
+        val query = raw.trim()
+        if (query.isEmpty()) return null to s(R.string.err_enter_query)
+        return try {
+            withTimeout<Pair<FoundUser?, String?>>(15_000) {
+                val db = requireDb()
+                val doc: DocumentSnapshot
+                if (query.contains('@') && !query.startsWith("@")) {
+                    doc = db.collection("users").whereEqualTo("emailLower", query.lowercase()).limit(1).get().await()
+                        .documents.firstOrNull() ?: return@withTimeout null to s(R.string.err_email_not_found)
+                } else {
+                    val uname = Usernames.normalize(query)
+                    if (!Usernames.isValid(uname)) {
+                        return@withTimeout null to s(R.string.err_not_username, s(R.string.err_username_format))
+                    }
+                    val peer = db.collection("usernames").document(uname).get().await().getString("uid")
+                        ?: return@withTimeout null to s(R.string.err_username_not_found, uname)
+                    doc = db.collection("users").document(peer).get().await()
+                }
+                if (doc.id == me.uid) return@withTimeout null to s(R.string.err_self)
+                FoundUser(
+                    doc.id,
+                    doc.getString("name").orEmpty().ifBlank { s(R.string.default_user) },
+                    doc.getString("username").orEmpty(),
+                ) to null
+            }
+        } catch (e: Exception) {
+            null to errorText(e)
+        }
+    }
+
+    /** Создаёт группу (kind = GROUP) или канал (BROADCAST); создатель становится владельцем. Возвращает (id, ошибка). */
+    suspend fun createGroup(
+        kind: Int,
+        title: String,
+        description: String,
+        invited: List<FoundUser>,
+        photo: ByteArray?,
+    ): Pair<String?, String?> {
+        val me = _user.value ?: return null to s(R.string.err_sign_in_first)
+        val name = title.trim()
+        if (name.isEmpty()) return null to s(R.string.err_name_empty)
+        val self = FoundUser(me.uid, me.name, _profile.value?.username.orEmpty())
+        val all = (listOf(self) + invited).distinctBy { it.uid }
+        return try {
+            withTimeout<Pair<String?, String?>>(25_000) {
+                val db = requireDb()
+                val ref = db.collection("chats").document()
+                ref.set(
+                    mapOf(
+                        "type" to if (kind == ChatKind.BROADCAST) "channel" else "group",
+                        "title" to name.take(64),
+                        "description" to description.trim().take(255),
+                        "ownerId" to me.uid,
+                        "members" to all.map { it.uid },
+                        "memberNames" to all.associate { it.uid to it.name },
+                        "memberUsernames" to all.associate { it.uid to it.username },
+                        "admins" to emptyMap<String, Any>(),
+                        "perms" to GroupCodec.permsToMap(MemberPerms.ALL),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+                if (photo != null) writeGroupPhoto(ref.id, photo)
+                ref.id to null
+            }
+        } catch (e: Exception) {
+            null to errorText(e)
+        }
+    }
+
+    private suspend fun writeGroupPhoto(remoteId: String, bytes: ByteArray?) {
+        val db = requireDb()
+        val key = "g_$remoteId"
+        val v = System.currentTimeMillis()
+        if (bytes != null) {
+            db.collection("avatars").document(key)
+                .set(mapOf("photo" to com.google.firebase.firestore.Blob.fromBytes(bytes), "v" to v)).await()
+            db.collection("chats").document(remoteId).update("photoV", v).await()
+            knownPhotoV[key] = v
+            AvatarStore.save(context, key, bytes)
+        } else {
+            db.collection("avatars").document(key).delete().await()
+            db.collection("chats").document(remoteId).update("photoV", FieldValue.delete()).await()
+            knownPhotoV[key] = 0L
+            AvatarStore.delete(context, key)
+        }
+    }
+
+    /** Подписка на состав и роли группы (для экрана «Информация»). */
+    fun observeGroup(chat: ChatEntity): Flow<GroupInfo?> = callbackFlow {
+        val remote = chat.remoteId
+        if (!isConfigured || remote == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = requireDb().collection("chats").document(remote).addSnapshotListener { snap, _ ->
+            if (snap == null || !snap.exists()) return@addSnapshotListener
+            val ownerId = snap.getString("ownerId").orEmpty()
+            val ids = (snap.get("members") as? List<*>)?.filterIsInstance<String>().orEmpty()
+            val names = snap.get("memberNames") as? Map<*, *>
+            val unames = snap.get("memberUsernames") as? Map<*, *>
+            val admins = snap.get("admins") as? Map<*, *>
+            val members = ids.map { id ->
+                val adminMap = admins?.get(id) as? Map<*, *>
+                GroupMember(
+                    uid = id,
+                    name = (names?.get(id) as? String).orEmpty().ifBlank { s(R.string.default_user) },
+                    username = (unames?.get(id) as? String).orEmpty(),
+                    role = when {
+                        id == ownerId -> 2
+                        adminMap != null -> 1
+                        else -> 0
+                    },
+                    rights = if (id == ownerId) Rights.OWNER or Rights.ADMIN_ALL else GroupCodec.rightsFromMap(adminMap),
+                )
+            }.sortedWith(compareByDescending<GroupMember> { it.role }.thenBy { it.name.lowercase() })
+            trySend(
+                GroupInfo(
+                    title = snap.getString("title").orEmpty(),
+                    description = snap.getString("description").orEmpty(),
+                    ownerId = ownerId,
+                    members = members,
+                    memberPerms = GroupCodec.permsFromMap(snap.get("perms") as? Map<*, *>),
+                ),
+            )
+        }
+        awaitClose { reg.remove() }
+    }
+
+    private suspend fun updateChatDoc(chat: ChatEntity, fields: Map<String, Any>): String? {
+        val remote = chat.remoteId ?: return null
+        return try {
+            withTimeout<String?>(15_000) {
+                requireDb().collection("chats").document(remote).update(fields).await()
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    suspend fun updateGroupInfo(chat: ChatEntity, title: String, description: String): String? {
+        val name = title.trim()
+        if (name.isEmpty()) return s(R.string.err_name_empty)
+        return updateChatDoc(chat, mapOf("title" to name.take(64), "description" to description.trim().take(255)))
+    }
+
+    suspend fun setGroupPhoto(chat: ChatEntity, bytes: ByteArray?): String? {
+        val remote = chat.remoteId ?: return null
+        return try {
+            withTimeout<String?>(25_000) {
+                writeGroupPhoto(remote, bytes)
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    suspend fun addMembers(chat: ChatEntity, users: List<FoundUser>): String? {
+        if (users.isEmpty()) return null
+        val fields = mutableMapOf<String, Any>("members" to FieldValue.arrayUnion(*users.map { it.uid }.toTypedArray()))
+        users.forEach {
+            fields["memberNames.${it.uid}"] = it.name
+            fields["memberUsernames.${it.uid}"] = it.username
+        }
+        return updateChatDoc(chat, fields)
+    }
+
+    suspend fun removeMember(chat: ChatEntity, uid: String): String? = updateChatDoc(
+        chat,
+        mapOf(
+            "members" to FieldValue.arrayRemove(uid),
+            "memberNames.$uid" to FieldValue.delete(),
+            "memberUsernames.$uid" to FieldValue.delete(),
+            "admins.$uid" to FieldValue.delete(),
+        ),
+    )
+
+    suspend fun leaveGroup(chat: ChatEntity): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        val error = removeMember(chat, me.uid)
+        if (error == null) dao.deleteChat(chat.id)
+        return error
+    }
+
+    /** Назначает админа с правами [rights] или снимает (rights = null). */
+    suspend fun setAdmin(chat: ChatEntity, uid: String, rights: Int?): String? = updateChatDoc(
+        chat,
+        mapOf("admins.$uid" to (if (rights == null) FieldValue.delete() else GroupCodec.rightsToMap(rights))),
+    )
+
+    suspend fun transferOwnership(chat: ChatEntity, uid: String): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        return updateChatDoc(
+            chat,
+            mapOf(
+                "ownerId" to uid,
+                "admins.$uid" to FieldValue.delete(),
+                "admins.${me.uid}" to GroupCodec.rightsToMap(Rights.ADMIN_ALL),
+            ),
+        )
+    }
+
+    suspend fun setMemberPerms(chat: ChatEntity, perms: Int): String? =
+        updateChatDoc(chat, mapOf("perms" to GroupCodec.permsToMap(perms)))
+
+    /** Удаляет группу или канал у всех (только владелец). */
+    suspend fun deleteGroup(chat: ChatEntity): String? {
+        val remote = chat.remoteId ?: return null
+        return try {
+            withTimeout<String?>(40_000) {
+                val db = requireDb()
+                val messages = db.collection("chats").document(remote).collection("messages")
+                while (true) {
+                    val batchDocs = messages.limit(400).get().await().documents
+                    if (batchDocs.isEmpty()) break
+                    val batch = db.batch()
+                    batchDocs.forEach { batch.delete(it.reference) }
+                    batch.commit().await()
+                }
+                db.collection("chats").document(remote).delete().await()
+                dao.deleteChat(chat.id)
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
     }
 
     fun errorText(e: Throwable): String = when {

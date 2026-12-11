@@ -9,7 +9,9 @@ import androidx.room.PrimaryKey
 object ChatKind {
     const val CONTACT = 0   // обычный собеседник (в демо-режиме отвечает бот)
     const val SAVED = 1     // «Избранное» — заметки самому себе
-    const val CHANNEL = 2   // канал: только чтение
+    const val CHANNEL = 2   // канал: только чтение (демо-новости)
+    const val GROUP = 3     // группа в облаке
+    const val BROADCAST = 4 // канал в облаке: пишут только владелец и админы с правом «публиковать»
 }
 
 object MediaType {
@@ -35,6 +37,12 @@ data class ChatEntity(
     val peerReadAt: Long = 0,
     /** uid собеседника в Firebase (для статуса «в сети» и «печатает…»). */
     val peerUid: String? = null,
+    /** Группы и каналы: описание, создатель, мои права, права участников, число участников. */
+    val description: String = "",
+    val ownerId: String? = null,
+    val rights: Int = 0,
+    val memberPerms: Int = MemberPerms.ALL,
+    val memberCount: Int = 0,
 )
 
 @Entity(
@@ -68,4 +76,45 @@ data class MessageEntity(
     /** Локальный файл с записью (для голосовых и кружков). */
     val mediaPath: String? = null,
     val durationMs: Long = 0,
+    /** В группах: имя автора сообщения. */
+    val senderName: String? = null,
 )
+
+/** Права администратора (битовая маска; у владельца ещё и бит OWNER). */
+object Rights {
+    const val CHANGE_INFO = 1
+    const val POST = 2
+    const val DELETE = 4
+    const val BAN = 8
+    const val INVITE = 16
+    const val ADD_ADMINS = 32
+    const val OWNER = 64
+    const val ADMIN = 128
+    const val ADMIN_ALL = 1 or 2 or 4 or 8 or 16 or 32 or 128
+}
+
+/** Что разрешено обычным участникам группы. */
+object MemberPerms {
+    const val SEND = 1
+    const val MEDIA = 2
+    const val ADD = 4
+    const val ALL = 7
+}
+
+val ChatEntity.isGroupLike get() = kind == ChatKind.GROUP || kind == ChatKind.BROADCAST
+val ChatEntity.isOwner get() = (rights and Rights.OWNER) != 0
+val ChatEntity.isAdmin get() = rights != 0
+fun ChatEntity.can(right: Int) = (rights and (right or Rights.OWNER)) != 0
+
+fun ChatEntity.canPost(): Boolean = when (kind) {
+    ChatKind.CHANNEL -> false
+    ChatKind.BROADCAST -> can(Rights.POST)
+    ChatKind.GROUP -> isAdmin || (memberPerms and MemberPerms.SEND) != 0
+    else -> true
+}
+
+fun ChatEntity.canSendMedia(): Boolean =
+    kind != ChatKind.GROUP || isAdmin || (memberPerms and MemberPerms.MEDIA) != 0
+
+fun ChatEntity.canInvite(): Boolean =
+    isGroupLike && (can(Rights.INVITE) || (kind == ChatKind.GROUP && (memberPerms and MemberPerms.ADD) != 0))

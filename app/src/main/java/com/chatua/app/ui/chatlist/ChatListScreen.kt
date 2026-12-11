@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chatua.app.data.ChatKind
 import com.chatua.app.data.ChatEntity
 import com.chatua.app.ui.Avatar
 import com.chatua.app.ui.formatListTime
@@ -69,6 +70,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 @Composable
 fun ChatListScreen(
     onOpenChat: (Long) -> Unit,
+    onCreate: (Int) -> Unit = {},
     bottomInset: Dp = 0.dp,
     vm: ChatListViewModel = viewModel(),
 ) {
@@ -79,6 +81,8 @@ fun ChatListScreen(
 
     var searching by remember { mutableStateOf(false) }
     var showNewChat by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var menuChatId by remember { mutableStateOf<Long?>(null) }
 
     val barColors = TopAppBarDefaults.topAppBarColors(
@@ -129,7 +133,7 @@ fun ChatListScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showNewChat = true },
+                onClick = { if (vm.isCloud) showMenu = true else showNewChat = true },
                 containerColor = colors.badge,
                 contentColor = colors.onBadge,
                 shape = RoundedCornerShape(percent = 32),
@@ -196,6 +200,21 @@ fun ChatListScreen(
         }
     }
 
+    if (showMenu) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showMenu = false },
+            title = { Text(stringResource(R.string.new_chat)) },
+            text = {
+                Column {
+                    TextButton(onClick = { showMenu = false; showNewChat = true }) { Text(stringResource(R.string.new_chat)) }
+                    TextButton(onClick = { showMenu = false; onCreate(ChatKind.GROUP) }) { Text(stringResource(R.string.new_group)) }
+                    TextButton(onClick = { showMenu = false; onCreate(ChatKind.BROADCAST) }) { Text(stringResource(R.string.new_channel)) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showMenu = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (showNewChat) NewChatHost(vm = vm, onClose = { showNewChat = false })
 }
 
