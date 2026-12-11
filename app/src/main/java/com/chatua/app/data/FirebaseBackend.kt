@@ -69,6 +69,9 @@ class FirebaseBackend(
     private val auth: FirebaseAuth? = if (isConfigured) FirebaseAuth.getInstance() else null
     private val db: FirebaseFirestore? = if (isConfigured) FirebaseFirestore.getInstance() else null
 
+    /** Доступ к Firestore для звонков. */
+    val firestore: FirebaseFirestore? get() = db
+
     private val _user = MutableStateFlow(auth?.currentUser?.toCloudUser())
     val user: StateFlow<CloudUser?> = _user.asStateFlow()
 

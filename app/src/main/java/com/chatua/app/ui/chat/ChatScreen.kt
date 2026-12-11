@@ -55,6 +55,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
@@ -172,6 +173,11 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val voiceRecorder = remember { VoiceRecorder(context) }
     val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    var pendingCall by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) pendingCall?.invoke() else Toast.makeText(context, R.string.call_need_mic, Toast.LENGTH_SHORT).show()
+        pendingCall = null
+    }
 
     fun startRecording(type: Int): Boolean {
         val needed = if (type == MediaType.VIDEO) {
@@ -306,6 +312,23 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 overflow = TextOverflow.Ellipsis,
                                 color = colors.onAppBar.copy(alpha = 0.75f),
                             )
+                        }
+                    }
+                },
+                actions = {
+                    if (current != null && current.kind == ChatKind.CONTACT && cloud && !current.peerUid.isNullOrBlank()) {
+                        IconButton(onClick = {
+                            val peer = current.peerUid.orEmpty()
+                            val name = current.title
+                            val go = { (context.applicationContext as com.chatua.app.ChatUaApp).container.calls.start(peer, name) }
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) go() else {
+                                pendingCall = go
+                                callPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                            }
+                        }) {
+                            Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.call))
                         }
                     }
                 },

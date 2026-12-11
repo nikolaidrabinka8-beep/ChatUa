@@ -33,6 +33,7 @@ class AppContainer(context: Context) {
     val backend = FirebaseBackend(context, database.chatDao(), scope, settings)
     val updater = com.chatua.app.update.Updater(context, CoroutineScope(SupervisorJob() + Dispatchers.Main))
     val repository = ChatRepository(context, database.chatDao(), scope, backend)
+    val calls = com.chatua.app.call.CallManager(context.applicationContext, backend)
 
     init {
         scope.launch { repository.seedIfNeeded(settings) }

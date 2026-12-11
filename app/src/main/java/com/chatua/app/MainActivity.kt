@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Входящий звонок показывается поверх экрана блокировки.
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
         openRemoteChat.value = intent?.getStringExtra(ChatUaMessagingService.EXTRA_CHAT)
         intent?.data?.takeIf { it.scheme == "chatua" }?.let { joinRequest.value = it.toString() }
 
@@ -200,6 +205,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                com.chatua.app.ui.call.CallOverlay(container.calls)
             }
         }
     }
