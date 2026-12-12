@@ -23,6 +23,12 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE peerUid = :uid AND kind = 0 LIMIT 1")
     suspend fun getChatByPeer(uid: String): ChatEntity?
 
+    @Query("SELECT * FROM chats")
+    suspend fun allChats(): List<ChatEntity>
+
+    @Query("SELECT * FROM messages WHERE chatId = :chatId AND timestamp < :cutoff")
+    suspend fun expiredMessages(chatId: Long, cutoff: Long): List<MessageEntity>
+
     @Insert
     suspend fun insertChat(chat: ChatEntity): Long
 

@@ -77,6 +77,7 @@ private sealed interface Dlg {
     data object Add : Dlg
     data object PhotoMenu : Dlg
     data object PublicName : Dlg
+    data object Ttl : Dlg
     data object Leave : Dlg
     data object Delete : Dlg
     data class Member(val m: GroupMember) : Dlg
@@ -195,6 +196,19 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                 Spacer(Modifier.height(12.dp))
             }
 
+            if (canEditInfo) {
+                Card {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { dialog = Dlg.Ttl }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.ttl_title), modifier = Modifier.weight(1f), fontSize = 16.sp)
+                        Text(com.chatua.app.data.Ttl.label(context, c.ttl), color = colors.accentText, fontSize = 14.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
             if (desc != null) {
                 Card {
                     Column(Modifier.padding(16.dp)) {
@@ -259,6 +273,28 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                     }
                 }
             }
+            val banned = info?.banned.orEmpty()
+            if (!channel && banned.isNotEmpty() && (c.isOwner || c.can(Rights.BAN))) {
+                Spacer(Modifier.height(12.dp))
+                Card {
+                    Column {
+                        Text(
+                            stringResource(R.string.banned_title),
+                            color = colors.accentText, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                            modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
+                        )
+                        banned.forEach { (uid, name) ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(name, modifier = Modifier.weight(1f), fontSize = 16.sp)
+                                TextButton(onClick = { vm.unban(uid, done) }) { Text(stringResource(R.string.unban)) }
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(32.dp))
         }
 
@@ -288,6 +324,11 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
             },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { dialog = Dlg.None }) { Text(stringResource(R.string.cancel)) } },
+        )
+        Dlg.Ttl -> com.chatua.app.ui.TtlDialog(
+            current = c.ttl,
+            onSelect = { dialog = Dlg.None; vm.setTtl(it, done) },
+            onDismiss = { dialog = Dlg.None },
         )
         Dlg.PublicName -> {
             val old = info?.publicName ?: c.publicName
@@ -391,6 +432,11 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                         if (c.isOwner || c.can(Rights.BAN)) {
                             TextButton(onClick = { dialog = Dlg.None; vm.remove(m.uid, done) }) {
                                 Text(stringResource(R.string.remove_member), color = MaterialTheme.colorScheme.error)
+                            }
+                            if (!channel) {
+                                TextButton(onClick = { dialog = Dlg.None; vm.remove(m.uid, done, banName = m.name) }) {
+                                    Text(stringResource(R.string.ban_remove), color = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                     }

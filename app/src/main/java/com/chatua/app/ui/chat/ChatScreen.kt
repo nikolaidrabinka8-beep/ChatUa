@@ -173,6 +173,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val voiceRecorder = remember { VoiceRecorder(context) }
     val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    var moreMenu by remember { mutableStateOf(false) }
+    var ttlDialog by remember { mutableStateOf(false) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    val blockedSet by vm.blocked.collectAsStateWithLifecycle()
     var pendingCall by remember { mutableStateOf<(() -> Unit)?>(null) }
     val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) pendingCall?.invoke() else Toast.makeText(context, R.string.call_need_mic, Toast.LENGTH_SHORT).show()
@@ -265,6 +269,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val current = chat
     val cloud = current?.remoteId != null
     val groupLike = current?.isGroupLike == true
+    val isBlocked = current?.kind == ChatKind.CONTACT && current.peerUid != null && current.peerUid in blockedSet
     val readOnly = current != null && (current.kind == ChatKind.CHANNEL || (groupLike && !current.canPost()))
     val subtitle = when {
         groupLike -> context.resources.getQuantityString(
@@ -277,6 +282,29 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
         current?.kind == ChatKind.CHANNEL -> context.getString(R.string.status_channel)
         current?.kind == ChatKind.SAVED -> context.getString(R.string.status_notes)
         else -> context.getString(R.string.status_online)
+    }
+
+    if (ttlDialog) {
+        com.chatua.app.ui.TtlDialog(
+            current = current?.ttl ?: 0,
+            onSelect = { vm.setTtl(it); ttlDialog = false },
+            onDismiss = { ttlDialog = false },
+        )
+    }
+    if (confirmBlock && current != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmBlock = false },
+            text = { Text(stringResource(R.string.confirm_block, current.title)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmBlock = false
+                    vm.setBlocked(current.peerUid.orEmpty(), true)
+                }) { Text(stringResource(R.string.block_user), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmBlock = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 
     Scaffold(
@@ -316,6 +344,33 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                     }
                 },
                 actions = {
+                    if (current?.remoteId != null && (current.kind == ChatKind.CONTACT || (groupLike && current.can(Rights.CHANGE_INFO)))) {
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { moreMenu = true }) {
+                                Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
+                            }
+                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.ttl_title)) },
+                                    onClick = { moreMenu = false; ttlDialog = true },
+                                )
+                                if (current.kind == ChatKind.CONTACT && !current.peerUid.isNullOrBlank()) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(if (isBlocked) R.string.unblock_user else R.string.block_user),
+                                                color = if (isBlocked) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            moreMenu = false
+                                            if (isBlocked) vm.setBlocked(current.peerUid.orEmpty(), false) else confirmBlock = true
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (current != null && current.kind == ChatKind.CONTACT && cloud && !current.peerUid.isNullOrBlank()) {
                         IconButton(onClick = {
                             val peer = current.peerUid.orEmpty()
@@ -354,7 +409,19 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
           }
         },
         bottomBar = {
-            if (readOnly) {
+            if (isBlocked) {
+                Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.blocked_strip), color = colors.meta, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { vm.setBlocked(current?.peerUid.orEmpty(), false) }) {
+                            Text(stringResource(R.string.unblock_user))
+                        }
+                    }
+                }
+            } else if (readOnly) {
                 Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(if (current?.kind == ChatKind.GROUP) R.string.group_admins_only else R.string.channel_readonly),

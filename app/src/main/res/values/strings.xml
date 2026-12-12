@@ -289,4 +289,25 @@
     <string name="call_camera">Камера</string>
     <string name="call_screen">Екран</string>
     <string name="call_need_camera">Потрібен дозвіл на камеру</string>
+    <string name="block_user">Заблокувати</string>
+    <string name="unblock_user">Розблокувати</string>
+    <string name="blocked_title">Заблоковані</string>
+    <string name="blocked_empty">Список порожній. Заблокованих у приватних чатах тут не буде видно повідомлень і дзвінків.</string>
+    <string name="blocked_strip">Користувача заблоковано</string>
+    <string name="confirm_block">Заблокувати %1$s? Повідомлення й дзвінки від цієї людини не надходитимуть.</string>
+    <string name="ban_remove">Видалити й заблокувати</string>
+    <string name="banned_title">Заблоковані</string>
+    <string name="unban">Розблокувати</string>
+    <string name="ttl_title">Автовидалення</string>
+    <string name="ttl_hint">Повідомлення зникатимуть через обраний час після відправлення — в усіх учасників.</string>
+    <string name="ttl_off">Вимкнено</string>
+    <string name="ttl_hour">1 година</string>
+    <string name="ttl_day">1 день</string>
+    <string name="ttl_week">1 тиждень</string>
+    <string name="ttl_month">1 місяць</string>
+    <string name="ttl_notice_on">⏱ Автовидалення: %1$s</string>
+    <string name="ttl_notice_off">⏱ Автовидалення вимкнено</string>
+    <string name="ttl_row">Видалення за таймером</string>
+    <string name="more">Ще</string>
+    <string name="set_blocked">Заблоковані</string>
 </resources>

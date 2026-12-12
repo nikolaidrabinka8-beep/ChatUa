@@ -53,12 +53,12 @@ class CreateGroupViewModel(app: Application, saved: SavedStateHandle) : AndroidV
     }
 
     /** Создаёт чат; [onDone] получает (id в облаке, ошибка). */
-    fun create(title: String, description: String, photo: Uri?, onDone: (String?, String?) -> Unit) {
+    fun create(title: String, description: String, photo: Uri?, ttl: Int, onDone: (String?, String?) -> Unit) {
         if (busy.value) return
         busy.value = true
         viewModelScope.launch {
             val bytes = photo?.let { withContext(Dispatchers.IO) { AvatarStore.process(getApplication(), it) } }
-            val (id, error) = backend.createGroup(kind, title, description, selected.value.values.toList(), bytes)
+            val (id, error) = backend.createGroup(kind, title, description, selected.value.values.toList(), bytes, ttl)
             busy.value = false
             onDone(id, error)
         }

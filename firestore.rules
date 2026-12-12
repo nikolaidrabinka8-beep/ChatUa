@@ -139,6 +139,7 @@ service cloud.firestore {
         && nw.members.toSet().difference(old.members.toSet()) == [request.auth.uid].toSet()
         && old.members.toSet().difference(nw.members.toSet()).size() == 0
         && nw.members.size() <= 200
+        && !(request.auth.uid in old.get('banned', {}).keys())
         && exists(/databases/$(database)/documents/links/$(nw.joinVia))
         && get(/databases/$(database)/documents/links/$(nw.joinVia)).data.chatId == chatId;
     }
@@ -152,6 +153,9 @@ service cloud.firestore {
         // Закреплённое сообщение и ссылка-приглашение.
         || (changed.hasOnly(['pinned']) && right(old, 'pin'))
         || (changed.hasOnly(['inviteCode']) && right(old, 'invite'))
+        // Автоудаление и чёрный список группы.
+        || (changed.hasOnly(['ttl']) && right(old, 'changeInfo'))
+        || (changed.hasOnly(['banned']) && right(old, 'ban'))
         // Публичное имя — только владелец.
         || (changed.hasOnly(['publicName']) && isOwner(old))
         // Название, описание, фото.
@@ -171,7 +175,7 @@ service cloud.firestore {
             && removed == [request.auth.uid].toSet()
             && old.ownerId != request.auth.uid)
         // Удаление участников: нужно право «блокировать»; владельца и (не владельцем) админов удалить нельзя.
-        || (changed.hasOnly(['members', 'memberNames', 'memberUsernames', 'admins'])
+        || (changed.hasOnly(['members', 'memberNames', 'memberUsernames', 'admins', 'banned'])
             && right(old, 'ban')
             && old.members.hasAll(nw.members)
             && !(old.ownerId in removed)

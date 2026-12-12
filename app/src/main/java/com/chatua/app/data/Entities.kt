@@ -47,6 +47,8 @@ data class ChatEntity(
     val pinnedRemoteId: String? = null,
     val pinnedText: String = "",
     val publicName: String = "",
+    /** Автоудаление сообщений через столько секунд (0 — выключено). */
+    val ttl: Int = 0,
 )
 
 @Entity(

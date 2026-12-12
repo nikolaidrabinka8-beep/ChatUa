@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -75,7 +76,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
+fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: SettingsViewModel = viewModel()) {
     val mode by vm.themeMode.collectAsStateWithLifecycle()
     val accent by vm.accent.collectAsStateWithLifecycle()
     val localName by vm.userName.collectAsStateWithLifecycle()
@@ -214,6 +215,18 @@ fun SettingsScreen(bottomInset: Dp, vm: SettingsViewModel = viewModel()) {
                             }
                         }
                     }
+                }
+            }
+
+            if (cloudUser != null) {
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.Block,
+                        tint = Color(0xFFE5484D),
+                        title = stringResource(R.string.set_blocked),
+                        subtitle = null,
+                        onClick = onOpenBlocked,
+                    )
                 }
             }
 

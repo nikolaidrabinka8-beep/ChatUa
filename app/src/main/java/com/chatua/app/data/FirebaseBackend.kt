@@ -87,6 +87,11 @@ class FirebaseBackend(
     val registering: StateFlow<Boolean> = _registering.asStateFlow()
 
     private var profileListener: ListenerRegistration? = null
+    private var cleanupJob: kotlinx.coroutines.Job? = null
+
+    /** Пользователи, которых я заблокировал (хранится в моём профиле, общий для устройств). */
+    private val _blocked = MutableStateFlow<Set<String>>(emptySet())
+    val blocked: StateFlow<Set<String>> = _blocked.asStateFlow()
 
     // Все изменения Room из слушателей идут через одну очередь — так порядок сохраняется.
     private val work = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -294,6 +299,9 @@ class FirebaseBackend(
         chatsListener = null
         profileListener?.remove()
         profileListener = null
+        cleanupJob?.cancel()
+        cleanupJob = null
+        _blocked.value = emptySet()
         _profile.value = null
         messageListeners.values.forEach { it.remove() }
         messageListeners.clear()
@@ -312,7 +320,15 @@ class FirebaseBackend(
                     name = snapshot.getString("name").orEmpty(),
                     bio = snapshot.getString("bio").orEmpty(),
                 )
+                _blocked.value = (snapshot.get("blocked") as? List<*>)?.mapNotNull { it as? String }?.toSet().orEmpty()
             }
+        cleanupJob?.cancel()
+        cleanupJob = scope.launch {
+            while (true) {
+                runCatching { cleanupExpired() }
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
         chatsListener = requireDb().collection("chats")
             .whereArrayContains("members", uid)
             .addSnapshotListener { snapshot, error ->
@@ -363,6 +379,7 @@ class FirebaseBackend(
             val pinnedId = pinnedMap?.get("id") as? String
             val pinnedText = (pinnedMap?.get("text") as? String).orEmpty()
             val publicName = doc.getString("publicName").orEmpty()
+            val ttl = (doc.getLong("ttl") ?: 0L).toInt()
 
             val readAt = doc.get("readAt") as? Map<*, *>
             val myRead = (readAt?.get(uid) as? Timestamp)?.toDate()?.time ?: 0L
@@ -388,6 +405,7 @@ class FirebaseBackend(
                         memberPerms = memberPerms,
                         memberCount = members.size,
                         pinnedRemoteId = pinnedId,
+                        ttl = ttl,
                         pinnedText = pinnedText,
                         publicName = publicName,
                     )
@@ -405,6 +423,7 @@ class FirebaseBackend(
                         memberPerms = memberPerms,
                         memberCount = members.size,
                         pinnedRemoteId = pinnedId,
+                        ttl = ttl,
                         pinnedText = pinnedText,
                         publicName = publicName,
                         readAt = maxOf(existing.readAt, myRead),
@@ -504,6 +523,8 @@ class FirebaseBackend(
 
     private suspend fun handleMessages(uid: String, chatId: Long, snapshot: QuerySnapshot) {
         val previousLast = dao.lastMessage(chatId)?.timestamp
+        val filterChat = dao.getChat(chatId)
+        val ttlMs = (filterChat?.ttl ?: 0) * 1000L
         for (change in snapshot.documentChanges) {
             val doc = change.document
             if (change.type == DocumentChange.Type.REMOVED) {
@@ -514,6 +535,10 @@ class FirebaseBackend(
             val text = doc.getString("text") ?: continue
             val time = doc.getTimestamp("timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 ?.toDate()?.time ?: System.currentTimeMillis()
+            // Чёрный список: сообщения заблокированных в личке не сохраняем и не показываем.
+            if (sender != uid && filterChat?.kind == ChatKind.CONTACT && sender in _blocked.value) continue
+            // Автоудаление: просроченное не возвращаем после повторной синхронизации.
+            if (ttlMs > 0 && System.currentTimeMillis() - time > ttlMs) continue
 
             val edited = doc.getBoolean("edited") ?: false
             val existing = dao.getMessageByRemoteId(doc.id)
@@ -845,6 +870,7 @@ class FirebaseBackend(
         description: String,
         invited: List<FoundUser>,
         photo: ByteArray?,
+        ttl: Int = 0,
     ): Pair<String?, String?> {
         val me = _user.value ?: return null to s(R.string.err_sign_in_first)
         val name = title.trim()
@@ -867,7 +893,7 @@ class FirebaseBackend(
                         "admins" to emptyMap<String, Any>(),
                         "perms" to GroupCodec.permsToMap(MemberPerms.ALL),
                         "createdAt" to FieldValue.serverTimestamp(),
-                    ),
+                    ) + (if (ttl > 0) mapOf("ttl" to ttl) else emptyMap()),
                 ).await()
                 if (photo != null) writeGroupPhoto(ref.id, photo)
                 ref.id to null
@@ -933,6 +959,7 @@ class FirebaseBackend(
                     memberPerms = GroupCodec.permsFromMap(snap.get("perms") as? Map<*, *>),
                     publicName = snap.getString("publicName").orEmpty(),
                     inviteCode = snap.getString("inviteCode").orEmpty(),
+                    banned = (snap.get("banned") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }.orEmpty(),
                 ),
             )
         }
@@ -979,9 +1006,13 @@ class FirebaseBackend(
         return updateChatDoc(chat, fields)
     }
 
-    suspend fun removeMember(chat: ChatEntity, uid: String): String? = updateChatDoc(
+    suspend fun unban(chat: ChatEntity, uid: String): String? =
+        updateChatDoc(chat, mapOf("banned.$uid" to FieldValue.delete()))
+
+    /** Удаляет участника; если задано [banName] — ещё и вносит в чёрный список группы. */
+    suspend fun removeMember(chat: ChatEntity, uid: String, banName: String? = null): String? = updateChatDoc(
         chat,
-        mapOf(
+        (if (banName != null) mapOf("banned.$uid" to banName) else emptyMap<String, Any?>()) + mapOf(
             "members" to FieldValue.arrayRemove(uid),
             "memberNames.$uid" to FieldValue.delete(),
             "memberUsernames.$uid" to FieldValue.delete(),
@@ -1037,6 +1068,63 @@ class FirebaseBackend(
             }
         } catch (e: Exception) {
             errorText(e)
+        }
+    }
+
+    // ---------- Чёрный список (личные чаты) ----------
+    suspend fun setBlocked(peerUid: String, block: Boolean): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        return try {
+            withTimeout<String?>(15_000) {
+                requireDb().collection("users").document(me.uid).set(
+                    mapOf("blocked" to if (block) FieldValue.arrayUnion(peerUid) else FieldValue.arrayRemove(peerUid)),
+                    com.google.firebase.firestore.SetOptions.merge(),
+                ).await()
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    /** Имена заблокированных для экрана списка. */
+    suspend fun blockedUsers(): List<FoundUser> = _blocked.value.map { id ->
+        runCatching {
+            val d = requireDb().collection("users").document(id).get().await()
+            FoundUser(id, d.getString("name").orEmpty().ifBlank { s(R.string.default_user) }, d.getString("username").orEmpty())
+        }.getOrElse { FoundUser(id, s(R.string.default_user), "") }
+    }
+
+    // ---------- Автоудаление ----------
+    suspend fun setTtl(chat: ChatEntity, seconds: Int): String? {
+        val error = updateChatDoc(chat, mapOf("ttl" to if (seconds <= 0) FieldValue.delete() else seconds))
+        if (error == null) {
+            val notice = if (seconds > 0) s(R.string.ttl_notice_on, Ttl.label(context, seconds)) else s(R.string.ttl_notice_off)
+            runCatching { sendMessage(chat.copy(ttl = seconds), notice) }
+        }
+        return error
+    }
+
+    /** Удаляет просроченные сообщения у меня; свои — ещё и из облака, чтобы они пропали у всех. */
+    private suspend fun cleanupExpired() {
+        if (_user.value == null) return
+        for (chat in dao.allChats()) {
+            if (chat.ttl <= 0 || chat.remoteId == null) continue
+            val expired = dao.expiredMessages(chat.id, System.currentTimeMillis() - chat.ttl * 1000L)
+            if (expired.isEmpty()) continue
+            for (m in expired) {
+                if (m.isOutgoing && m.remoteId != null) {
+                    runCatching {
+                        requireDb().collection("chats").document(chat.remoteId)
+                            .collection("messages").document(m.remoteId).delete()
+                    }
+                }
+                m.mediaPath?.let { runCatching { java.io.File(it).delete() } }
+                dao.deleteMessage(m.id)
+            }
+            val last = dao.lastMessage(chat.id)
+            dao.updateLast(chat.id, last?.text.orEmpty(), last?.timestamp ?: chat.lastTimestamp, 0)
+            dao.recomputeUnread(chat.id)
         }
     }
 

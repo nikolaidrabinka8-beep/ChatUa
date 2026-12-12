@@ -88,6 +88,17 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         }
     }
 
+    val blocked = backend.blocked
+
+    fun setBlocked(peerUid: String, block: Boolean) {
+        viewModelScope.launch { backend.setBlocked(peerUid, block) }
+    }
+
+    fun setTtl(seconds: Int) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.setTtl(c, seconds) }
+    }
+
     fun pin(message: MessageEntity?) {
         val c = chat.value ?: return
         viewModelScope.launch { backend.setPinned(c, message) }

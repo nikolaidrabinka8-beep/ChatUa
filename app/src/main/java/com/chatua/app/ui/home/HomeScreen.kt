@@ -22,7 +22,7 @@ import com.chatua.app.ui.settings.SettingsScreen
 
 /** Главный экран с четырьмя вкладками и плавающей панелью снизу. */
 @Composable
-fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, listVm: ChatListViewModel = viewModel()) {
+fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, listVm: ChatListViewModel = viewModel()) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
     val tab = Tab.entries[tabIndex]
     val unread by listVm.totalUnread.collectAsStateWithLifecycle()
@@ -35,7 +35,7 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
             when (current) {
                 Tab.CHATS -> ChatListScreen(onOpenChat = onOpenChat, onCreate = onCreate, onJoin = onJoin, bottomInset = barInset)
                 Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
-                Tab.SETTINGS -> SettingsScreen(bottomInset = barInset)
+                Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked)
                 Tab.PROFILE -> ProfileScreen(
                     bottomInset = barInset,
                     onOpenSettings = { tabIndex = Tab.SETTINGS.ordinal },

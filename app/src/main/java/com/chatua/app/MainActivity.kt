@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenChat = { nav.navigate("chat/$it") },
                                 onCreate = { nav.navigate("create/$it") },
                                 onJoin = { joinRequest.value = "" },
+                                onBlocked = { nav.navigate("blocked") },
                             )
                         }
                         composable(
@@ -207,6 +208,9 @@ class MainActivity : ComponentActivity() {
                                 onBack = { nav.popBackStack() },
                                 onLeft = { nav.popBackStack("home", false) },
                             )
+                        }
+                        composable("blocked") {
+                            com.chatua.app.ui.settings.BlockedScreen(onBack = { nav.popBackStack() })
                         }
                         composable(
                             route = "create/{kind}",

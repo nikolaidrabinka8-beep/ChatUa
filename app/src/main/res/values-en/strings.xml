@@ -285,4 +285,25 @@
     <string name="call_camera">Camera</string>
     <string name="call_screen">Screen</string>
     <string name="call_need_camera">Camera permission is required</string>
+    <string name="block_user">Block</string>
+    <string name="unblock_user">Unblock</string>
+    <string name="blocked_title">Blocked users</string>
+    <string name="blocked_empty">The list is empty. Messages and calls from blocked people in private chats are hidden.</string>
+    <string name="blocked_strip">User is blocked</string>
+    <string name="confirm_block">Block %1$s? Messages and calls from this person will not arrive.</string>
+    <string name="ban_remove">Remove and ban</string>
+    <string name="banned_title">Banned</string>
+    <string name="unban">Unban</string>
+    <string name="ttl_title">Auto-delete</string>
+    <string name="ttl_hint">Messages disappear after the chosen time since sending — for all participants.</string>
+    <string name="ttl_off">Off</string>
+    <string name="ttl_hour">1 hour</string>
+    <string name="ttl_day">1 day</string>
+    <string name="ttl_week">1 week</string>
+    <string name="ttl_month">1 month</string>
+    <string name="ttl_notice_on">⏱ Auto-delete: %1$s</string>
+    <string name="ttl_notice_off">⏱ Auto-delete turned off</string>
+    <string name="ttl_row">Auto-delete timer</string>
+    <string name="more">More</string>
+    <string name="set_blocked">Blocked users</string>
 </resources>

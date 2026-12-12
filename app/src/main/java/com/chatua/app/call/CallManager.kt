@@ -147,6 +147,10 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         val created = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
             ?.toDate()?.time ?: System.currentTimeMillis()
         if (System.currentTimeMillis() - created > 45_000) return
+        if (doc.getString("callerId") in backend.blocked.value) {
+            doc.reference.update("state", "declined")
+            return
+        }
         if (_state.value.phase != CallPhase.IDLE) {
             doc.reference.update("state", "busy")
             return

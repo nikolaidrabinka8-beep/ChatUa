@@ -17,6 +17,8 @@ data class GroupInfo(
     val memberPerms: Int,
     val publicName: String = "",
     val inviteCode: String = "",
+    /** Заблокированные в группе: uid → имя. */
+    val banned: Map<String, String> = emptyMap(),
 )
 
 /** Что скрыто за ссылкой-приглашением или публичным именем. */

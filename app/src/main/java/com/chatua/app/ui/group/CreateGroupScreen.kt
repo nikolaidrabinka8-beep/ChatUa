@@ -87,6 +87,8 @@ fun CreateGroupScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var photo by remember { mutableStateOf<Uri?>(null) }
+    var ttl by remember { mutableStateOf(0) }
+    var ttlDialog by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { photo = it }
     val preview = remember(photo) {
@@ -95,7 +97,7 @@ fun CreateGroupScreen(
 
     val submit = {
         error = null
-        vm.create(title, description, photo) { remoteId, problem ->
+        vm.create(title, description, photo, ttl) { remoteId, problem ->
             if (problem != null || remoteId == null) {
                 error = problem
             } else {
@@ -169,6 +171,16 @@ fun CreateGroupScreen(
                     label = { Text(stringResource(R.string.channel_desc_hint)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
+                Row(
+                    Modifier.fillMaxWidth().clickable { ttlDialog = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.ttl_row), modifier = Modifier.weight(1f), fontSize = 16.sp)
+                    Text(com.chatua.app.data.Ttl.label(context, ttl), color = colors.accentText, fontSize = 14.sp)
+                }
+                if (ttlDialog) {
+                    com.chatua.app.ui.TtlDialog(ttl, { ttl = it; ttlDialog = false }, { ttlDialog = false })
+                }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 8.dp))
                 }
