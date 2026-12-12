@@ -315,10 +315,10 @@ class FormatToolbar : androidx.compose.ui.platform.TextToolbar {
             Surface(shape = RoundedCornerShape(14.dp), color = colors.inputBar, shadowElevation = 8.dp) {
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     fun act(f: (() -> Unit)?) { f?.invoke(); rect = null }
-                    MenuItem("B", weight = FontWeight.Bold) { onFormat("**"); rect = null }
-                    MenuItem("I", style = FontStyle.Italic) { onFormat("__"); rect = null }
-                    MenuItem("S", decoration = TextDecoration.LineThrough) { onFormat("~~"); rect = null }
-                    MenuItem("</>", family = FontFamily.Monospace) { onFormat("`"); rect = null }
+                    MenuItem(stringResource(com.chatua.app.R.string.fmt_bold), weight = FontWeight.Bold) { onFormat("**"); rect = null }
+                    MenuItem(stringResource(com.chatua.app.R.string.fmt_italic), style = FontStyle.Italic) { onFormat("__"); rect = null }
+                    MenuItem(stringResource(com.chatua.app.R.string.fmt_strike), decoration = TextDecoration.LineThrough) { onFormat("~~"); rect = null }
+                    MenuItem(stringResource(com.chatua.app.R.string.fmt_code), family = FontFamily.Monospace) { onFormat("`"); rect = null }
                     copy?.let { f -> MenuItem(stringResource(android.R.string.copy)) { act(f) } }
                     cut?.let { f -> MenuItem(stringResource(android.R.string.cut)) { act(f) } }
                     paste?.let { f -> MenuItem(stringResource(android.R.string.paste)) { act(f) } }
