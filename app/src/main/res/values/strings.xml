@@ -324,4 +324,5 @@
     <string name="fmt_italic">Курсив</string>
     <string name="fmt_strike">Закреслений</string>
     <string name="fmt_code">Код</string>
+    <string name="gif_search">Пошук GIF</string>
 </resources>

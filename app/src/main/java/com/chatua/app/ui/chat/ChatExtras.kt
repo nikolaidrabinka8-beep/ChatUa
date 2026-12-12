@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -181,6 +183,17 @@ private fun GifThumb(file: File, onClick: () -> Unit, onLongClick: () -> Unit) {
 
 // ---------- Панель: эмодзи, стикеры, GIF ----------
 
+@Composable
+private fun RemoteThumb(gif: com.chatua.app.media.RemoteGif, onClick: () -> Unit) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, gif.thumbUrl) { value = com.chatua.app.media.GifSearch.thumbnail(gif.thumbUrl) }
+    Box(
+        Modifier.padding(3.dp).size(100.dp).clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
+    ) {
+        bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(100.dp)) }
+    }
+}
+
 private val stickerPacks = listOf(
     listOf("😀", "😂", "🥹", "😍", "🥰", "😎", "🤩", "🤔", "😴", "😭", "😡", "🥳", "🤯", "😱", "🤗", "🙄", "😏", "🤪"),
     listOf("🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🦄", "🐢", "🦋"),
@@ -203,6 +216,16 @@ fun ChatMediaPanel(
     val colors = LocalChatColors.current
     var tab by remember { mutableIntStateOf(0) }
     var pack by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var remote by remember { mutableStateOf<List<com.chatua.app.media.RemoteGif>>(emptyList()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(tab, query) {
+        if (tab == 2 && com.chatua.app.media.GifSearch.enabled) {
+            if (query.isNotEmpty()) kotlinx.coroutines.delay(450)
+            remote = com.chatua.app.media.GifSearch.search(query)
+        }
+    }
     Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 8.dp)) {
@@ -243,7 +266,18 @@ fun ChatMediaPanel(
                             }
                         }
                     }
-                    else -> LazyVerticalGrid(columns = GridCells.Adaptive(106.dp), modifier = Modifier.fillMaxWidth()) {
+                    else -> Column {
+                    if (com.chatua.app.media.GifSearch.enabled) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.gif_search)) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                    LazyVerticalGrid(columns = GridCells.Adaptive(106.dp), modifier = Modifier.fillMaxWidth()) {
                         item {
                             Box(
                                 Modifier.padding(3.dp).size(100.dp).clip(RoundedCornerShape(10.dp))
@@ -259,6 +293,15 @@ fun ChatMediaPanel(
                         items(gifs, key = { it.path }) { f ->
                             GifThumb(f, onClick = { onGif(f) }, onLongClick = { onDeleteGif(f) })
                         }
+                        items(remote, key = { "r" + it.id }) { r ->
+                            RemoteThumb(r) {
+                                scope.launch {
+                                    val file = com.chatua.app.media.GifSearch.download(context, r)
+                                    if (file != null) { onGif(file); file.delete() }
+                                }
+                            }
+                        }
+                    }
                     }
                 }
             }
