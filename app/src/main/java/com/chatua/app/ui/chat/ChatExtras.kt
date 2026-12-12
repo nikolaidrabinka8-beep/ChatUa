@@ -263,3 +263,85 @@ fun ChatMediaPanel(
         }
     }
 }
+
+// ---------- Всплывающее меню при выделении текста (как в Telegram) ----------
+
+/** Заменяет стандартное меню выделения: форматирование + копировать/вырезать/вставить. */
+class FormatToolbar : androidx.compose.ui.platform.TextToolbar {
+    var onFormat: (String) -> Unit = {}
+    private var rect by androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    private var copy: (() -> Unit)? = null
+    private var cut: (() -> Unit)? = null
+    private var paste: (() -> Unit)? = null
+    private var selectAll: (() -> Unit)? = null
+
+    override val status: androidx.compose.ui.platform.TextToolbarStatus
+        get() = if (rect != null) androidx.compose.ui.platform.TextToolbarStatus.Shown
+        else androidx.compose.ui.platform.TextToolbarStatus.Hidden
+
+    override fun hide() { rect = null }
+
+    override fun showMenu(
+        rect: androidx.compose.ui.geometry.Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?,
+    ) {
+        copy = onCopyRequested; paste = onPasteRequested; cut = onCutRequested; selectAll = onSelectAllRequested
+        this.rect = rect
+    }
+
+    @Composable
+    fun Menu() {
+        val r = rect ?: return
+        val colors = LocalChatColors.current
+        val provider = remember(r) {
+            object : androidx.compose.ui.window.PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: androidx.compose.ui.unit.IntRect,
+                    windowSize: androidx.compose.ui.unit.IntSize,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                    popupContentSize: androidx.compose.ui.unit.IntSize,
+                ): androidx.compose.ui.unit.IntOffset {
+                    val x = (r.left.toInt()).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                    val above = r.top.toInt() - popupContentSize.height - 16
+                    val y = if (above >= 0) above else r.bottom.toInt() + 16
+                    return androidx.compose.ui.unit.IntOffset(x, y)
+                }
+            }
+        }
+        androidx.compose.ui.window.Popup(popupPositionProvider = provider) {
+            Surface(shape = RoundedCornerShape(14.dp), color = colors.inputBar, shadowElevation = 8.dp) {
+                Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    fun act(f: (() -> Unit)?) { f?.invoke(); rect = null }
+                    MenuItem("B", weight = FontWeight.Bold) { onFormat("**"); rect = null }
+                    MenuItem("I", style = FontStyle.Italic) { onFormat("__"); rect = null }
+                    MenuItem("S", decoration = TextDecoration.LineThrough) { onFormat("~~"); rect = null }
+                    MenuItem("</>", family = FontFamily.Monospace) { onFormat("`"); rect = null }
+                    copy?.let { f -> MenuItem(stringResource(android.R.string.copy)) { act(f) } }
+                    cut?.let { f -> MenuItem(stringResource(android.R.string.cut)) { act(f) } }
+                    paste?.let { f -> MenuItem(stringResource(android.R.string.paste)) { act(f) } }
+                    selectAll?.let { f -> MenuItem(stringResource(android.R.string.selectAll)) { f() } }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MenuItem(
+        label: String,
+        weight: FontWeight? = null,
+        style: FontStyle? = null,
+        decoration: TextDecoration? = null,
+        family: FontFamily? = null,
+        onClick: () -> Unit,
+    ) {
+        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                label, color = LocalChatColors.current.accentText, fontSize = 15.sp, fontWeight = weight,
+                fontStyle = style, textDecoration = decoration, fontFamily = family, maxLines = 1,
+            )
+        }
+    }
+}

@@ -865,29 +865,22 @@ private fun InputBar(
     androidx.compose.runtime.LaunchedEffect(value) {
         if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
     }
+    val toolbar = remember { com.chatua.app.ui.chat.FormatToolbar() }
+    toolbar.onFormat = { marker ->
+        val sel = tfv.selection
+        val t = tfv.text
+        val a = sel.min
+        val b = sel.max
+        val updated = androidx.compose.ui.text.input.TextFieldValue(
+            t.substring(0, a) + marker + t.substring(a, b) + marker + t.substring(b),
+            androidx.compose.ui.text.TextRange(a + marker.length, b + marker.length),
+        )
+        tfv = updated
+        onValueChange(updated.text)
+    }
     Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
       Column {
-        if (focused && recording == null) {
-            com.chatua.app.ui.chat.FormatBar { marker ->
-                val sel = tfv.selection
-                val t = tfv.text
-                val updated = if (sel.collapsed) {
-                    androidx.compose.ui.text.input.TextFieldValue(
-                        t.substring(0, sel.start) + marker + marker + t.substring(sel.start),
-                        androidx.compose.ui.text.TextRange(sel.start + marker.length),
-                    )
-                } else {
-                    val a = sel.min
-                    val b = sel.max
-                    androidx.compose.ui.text.input.TextFieldValue(
-                        t.substring(0, a) + marker + t.substring(a, b) + marker + t.substring(b),
-                        androidx.compose.ui.text.TextRange(a + marker.length, b + marker.length),
-                    )
-                }
-                tfv = updated
-                onValueChange(updated.text)
-            }
-        }
+        toolbar.Menu()
         Row(
             modifier = Modifier
                 .then(if (navPadding) Modifier.navigationBarsPadding() else Modifier)
@@ -900,6 +893,7 @@ private fun InputBar(
                 IconButton(onClick = onEmoji) {
                     Icon(Icons.Filled.EmojiEmotions, contentDescription = stringResource(R.string.emoji), tint = colors.meta)
                 }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalTextToolbar provides toolbar) {
                 TextField(
                     value = tfv,
                     onValueChange = { tfv = it; onValueChange(it.text) },
@@ -911,7 +905,8 @@ private fun InputBar(
                         unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                    ),
+                    )
+                },
                 )
                 IconButton(onClick = onSoon) {
                     Icon(Icons.Filled.AttachFile, contentDescription = stringResource(R.string.attach), tint = colors.meta)
