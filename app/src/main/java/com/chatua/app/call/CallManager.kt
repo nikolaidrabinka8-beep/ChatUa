@@ -184,7 +184,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         scope.launch {
             try {
                 beginAudio()
-                val conn = createPeer()
+                val conn = createPeer(caller = true)
                 val offer = conn.createOfferAwait()
                 conn.setLocalAwait(offer)
                 val ref = db.collection("calls").document()
@@ -227,9 +227,14 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         scope.launch {
             try {
                 beginAudio()
-                val conn = createPeer()
+                val conn = createPeer(caller = false)
                 conn.setRemoteAwait(offer)
                 remoteSet = true
+                // Видео-транссивер у принимающего создаётся из offer и по умолчанию «только приём»:
+                // включаем отправку, иначе звонящий не увидит нашу камеру и экран.
+                val video = conn.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }
+                video?.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
+                videoSender = video?.sender
                 val answer = conn.createAnswerAwait()
                 conn.setLocalAwait(answer)
                 ref.update(
@@ -355,7 +360,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         ).setUsername("openrelayproject").setPassword("openrelayproject").createIceServer(),
     )
 
-    private fun createPeer(): PeerConnection {
+    private fun createPeer(caller: Boolean): PeerConnection {
         remoteSet = false
         pendingRemote.clear()
         pendingLocal.clear()
@@ -397,10 +402,12 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         conn.addTrack(audio, listOf("stream0"))
         track = audio
         // Видео-транссивер заводим сразу (sendrecv): камеру и экран потом включаем без пересогласования.
-        videoSender = conn.addTransceiver(
-            MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
-            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV),
-        ).sender
+        videoSender = if (caller) {
+            conn.addTransceiver(
+                MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV),
+            ).sender
+        } else null
         pc = conn
         return conn
     }
