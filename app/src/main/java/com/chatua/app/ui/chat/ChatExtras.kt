@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -313,7 +315,7 @@ class FormatToolbar : androidx.compose.ui.platform.TextToolbar {
         }
         androidx.compose.ui.window.Popup(popupPositionProvider = provider) {
             Surface(shape = RoundedCornerShape(14.dp), color = colors.inputBar, shadowElevation = 8.dp) {
-                Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.widthIn(max = 300.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     fun act(f: (() -> Unit)?) { f?.invoke(); rect = null }
                     MenuItem(stringResource(com.chatua.app.R.string.fmt_bold), weight = FontWeight.Bold) { onFormat("**"); rect = null }
                     MenuItem(stringResource(com.chatua.app.R.string.fmt_italic), style = FontStyle.Italic) { onFormat("__"); rect = null }
