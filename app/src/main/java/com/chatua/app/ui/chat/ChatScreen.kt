@@ -89,6 +89,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -175,6 +177,14 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     var moreMenu by remember { mutableStateOf(false) }
+    var gifs by remember { mutableStateOf(com.chatua.app.media.GifLibrary.list(context)) }
+    val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            if (com.chatua.app.media.GifLibrary.add(context, uri)) gifs = com.chatua.app.media.GifLibrary.list(context)
+            else Toast.makeText(context, R.string.gif_too_big, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val linkPreviewsOn by (context.applicationContext as com.chatua.app.ChatUaApp).container.settings.linkPreviews.collectAsStateWithLifecycle()
     var ttlDialog by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
     val blockedSet by vm.blocked.collectAsStateWithLifecycle()
@@ -402,7 +412,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                         Box(Modifier.width(3.dp).height(30.dp).background(colors.accentText, RoundedCornerShape(2.dp)))
                         Column(Modifier.padding(start = 10.dp)) {
                             Text(stringResource(R.string.pinned_message), color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text(current?.pinnedText.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                            Text(com.chatua.app.text.Markup.strip(current?.pinnedText.orEmpty()), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                         }
                     }
                 }
@@ -501,7 +511,19 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                         onSoon = { Toast.makeText(context, context.getString(R.string.soon), Toast.LENGTH_SHORT).show() },
                     )
                     if (showEmoji) {
-                        EmojiPanel(onPick = { input += it })
+                        com.chatua.app.ui.chat.ChatMediaPanel(
+                            emojis = emojis,
+                            onEmoji = { input += it },
+                            onSticker = { vm.sendSticker(it) },
+                            gifs = gifs,
+                            onGif = { f ->
+                                val tmp = java.io.File(context.cacheDir, "gif_${System.currentTimeMillis()}.gif")
+                                f.copyTo(tmp, overwrite = true)
+                                vm.sendMedia(MediaType.GIF, tmp, 0, showError)
+                            },
+                            onAddGif = { gifPicker.launch("image/gif") },
+                            onDeleteGif = { f -> f.delete(); gifs = com.chatua.app.media.GifLibrary.list(context) },
+                        )
                     }
                 }
             }
@@ -521,8 +543,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             val message = row.message
                             MessageBubble(
                                 message = message,
-                                canEdit = (message.isOutgoing && current?.kind != ChatKind.CHANNEL) ||
-                                    (groupLike && current?.can(Rights.EDIT) == true),
+                                canEdit = message.mediaType == MediaType.TEXT && ((message.isOutgoing && current?.kind != ChatKind.CHANNEL) ||
+                                    (groupLike && current?.can(Rights.EDIT) == true)),
                                 pinState = when {
                                     !groupLike || current?.can(Rights.PIN) != true || message.remoteId == null -> 0
                                     current?.pinnedRemoteId == message.remoteId -> 2
@@ -530,6 +552,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 },
                                 onPin = { vm.pin(if (current?.pinnedRemoteId == message.remoteId) null else message) },
                                 showSender = current?.kind == ChatKind.GROUP,
+                                linkPreviews = linkPreviewsOn,
                                 canDelete = message.isOutgoing || message.remoteId == null ||
                                     (groupLike && current?.can(Rights.DELETE) == true),
                                 onReply = {
@@ -583,6 +606,7 @@ private fun MessageBubble(
     onPin: () -> Unit,
     showSender: Boolean,
     canDelete: Boolean,
+    linkPreviews: Boolean,
     onReply: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -616,10 +640,10 @@ private fun MessageBubble(
             Surface(
                 shape = shape,
                 color = Color.Transparent,
-                shadowElevation = 1.dp,
+                shadowElevation = if (message.mediaType == MediaType.STICKER) 0.dp else 1.dp,
                 modifier = Modifier
                     .widthIn(max = 300.dp)
-                    .background(bubbleBrush, shape)
+                    .background(if (message.mediaType == MediaType.STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
                     .combinedClickable(onClick = {}, onLongClick = { menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -655,7 +679,7 @@ private fun MessageBubble(
                                     maxLines = 1,
                                 )
                                 Text(
-                                    quote,
+                                    com.chatua.app.text.Markup.strip(quote),
                                     fontSize = 13.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -665,6 +689,13 @@ private fun MessageBubble(
                         }
                     }
                     when (message.mediaType) {
+                        MediaType.STICKER -> Text(message.text, fontSize = 72.sp)
+                        MediaType.GIF -> {
+                            val path = message.mediaPath
+                            if (path != null) {
+                                com.chatua.app.ui.chat.GifView(path, Modifier.width(220.dp))
+                            } else Text(message.text, fontSize = 16.sp, color = textColor)
+                        }
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath
@@ -674,11 +705,21 @@ private fun MessageBubble(
                                 Text(message.text, fontSize = 16.sp, color = textColor)
                             }
                         }
-                        else -> Text(
-                            text = message.text,
-                            fontSize = 16.sp,
-                            color = textColor,
-                        )
+                        else -> {
+                            Text(
+                                text = com.chatua.app.text.Markup.render(
+                                    message.text,
+                                    linkColor = if (message.isOutgoing) colors.onOutgoing else colors.accentText,
+                                    codeBackground = textColor.copy(alpha = 0.12f),
+                                ),
+                                fontSize = 16.sp,
+                                color = textColor,
+                            )
+                            val url = if (linkPreviews) com.chatua.app.text.Markup.firstUrl(message.text) else null
+                            if (url != null) {
+                                com.chatua.app.ui.chat.LinkPreviewCard(url, textColor, quoteColor)
+                            }
+                        }
                     }
                     Row(
                         modifier = Modifier.align(Alignment.End),
@@ -818,7 +859,35 @@ private fun InputBar(
     onSoon: () -> Unit,
 ) {
     val colors = LocalChatColors.current
+    var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value)) }
+    var focused by remember { mutableStateOf(false) }
+    // Внешнее изменение текста (очистка после отправки, эмодзи, правка) подтягиваем в поле.
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
+    }
     Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
+      Column {
+        if (focused && recording == null) {
+            com.chatua.app.ui.chat.FormatBar { marker ->
+                val sel = tfv.selection
+                val t = tfv.text
+                val updated = if (sel.collapsed) {
+                    androidx.compose.ui.text.input.TextFieldValue(
+                        t.substring(0, sel.start) + marker + marker + t.substring(sel.start),
+                        androidx.compose.ui.text.TextRange(sel.start + marker.length),
+                    )
+                } else {
+                    val a = sel.min
+                    val b = sel.max
+                    androidx.compose.ui.text.input.TextFieldValue(
+                        t.substring(0, a) + marker + t.substring(a, b) + marker + t.substring(b),
+                        androidx.compose.ui.text.TextRange(a + marker.length, b + marker.length),
+                    )
+                }
+                tfv = updated
+                onValueChange(updated.text)
+            }
+        }
         Row(
             modifier = Modifier
                 .then(if (navPadding) Modifier.navigationBarsPadding() else Modifier)
@@ -832,9 +901,9 @@ private fun InputBar(
                     Icon(Icons.Filled.EmojiEmotions, contentDescription = stringResource(R.string.emoji), tint = colors.meta)
                 }
                 TextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.weight(1f),
+                    value = tfv,
+                    onValueChange = { tfv = it; onValueChange(it.text) },
+                    modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
                     placeholder = { Text(stringResource(R.string.message_hint), color = colors.meta) },
                     maxLines = 5,
                     colors = TextFieldDefaults.colors(
@@ -867,6 +936,7 @@ private fun InputBar(
                 )
             }
         }
+      }
     }
 }
 

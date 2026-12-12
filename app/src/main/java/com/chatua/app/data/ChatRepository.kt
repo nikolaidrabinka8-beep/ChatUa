@@ -85,7 +85,7 @@ class ChatRepository(
         return null
     }
 
-    suspend fun send(chatId: Long, text: String, replyToId: Long? = null) {
+    suspend fun send(chatId: Long, text: String, replyToId: Long? = null, mediaType: Int = MediaType.TEXT) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val chat = dao.getChat(chatId) ?: return
@@ -93,7 +93,7 @@ class ChatRepository(
         val reply = replyToId?.let { dao.getMessage(it) }
 
         if (chat.remoteId != null) {
-            backend.sendMessage(chat, clean, reply)
+            backend.sendMessage(chat, clean, reply, mediaType)
             return
         }
 
@@ -108,6 +108,7 @@ class ChatRepository(
                 isRead = isSaved,
                 replyAuthor = reply?.let { if (it.isOutgoing) text(R.string.you) else chat.title },
                 replyText = reply?.text?.take(120),
+                mediaType = mediaType,
             )
         )
         dao.updateLast(chatId, clean, now, 0)

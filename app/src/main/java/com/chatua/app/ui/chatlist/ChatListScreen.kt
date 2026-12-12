@@ -274,7 +274,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
             Spacer(Modifier.padding(top = 2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = chat.lastMessage.ifEmpty { stringResource(R.string.no_messages) },
+                    text = com.chatua.app.text.Markup.strip(chat.lastMessage).ifEmpty { stringResource(R.string.no_messages) },
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

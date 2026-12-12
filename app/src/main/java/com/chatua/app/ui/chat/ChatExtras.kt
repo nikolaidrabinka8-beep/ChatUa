@@ -1,0 +1,265 @@
+package com.chatua.app.ui.chat
+
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.widget.ImageView
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.chatua.app.R
+import com.chatua.app.data.LinkPreview
+import com.chatua.app.data.LinkPreviews
+import com.chatua.app.ui.theme.LocalChatColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+// ---------- Панель форматирования над полем ввода ----------
+
+/** Кнопки «жирный / курсив / зачёркнутый / код»: оборачивают выделенный текст знаками разметки. */
+@Composable
+fun FormatBar(onFormat: (String) -> Unit) {
+    val colors = LocalChatColors.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
+        FormatButton("B", stringResource(R.string.fmt_bold), colors.accentText, FontWeight.Bold) { onFormat("**") }
+        FormatButton("I", stringResource(R.string.fmt_italic), colors.accentText, fontStyle = FontStyle.Italic) { onFormat("__") }
+        FormatButton("S", stringResource(R.string.fmt_strike), colors.accentText, decoration = TextDecoration.LineThrough) { onFormat("~~") }
+        FormatButton("</>", stringResource(R.string.fmt_code), colors.accentText, family = FontFamily.Monospace) { onFormat("`") }
+    }
+}
+
+@Composable
+private fun FormatButton(
+    label: String,
+    description: String,
+    color: Color,
+    weight: FontWeight? = null,
+    fontStyle: FontStyle? = null,
+    decoration: TextDecoration? = null,
+    family: FontFamily? = null,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.padding(end = 6.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label, color = color, fontSize = 16.sp, fontWeight = weight, fontStyle = fontStyle,
+            textDecoration = decoration, fontFamily = family,
+        )
+    }
+}
+
+// ---------- Предпросмотр ссылки ----------
+
+@Composable
+fun LinkPreviewCard(url: String, textColor: Color, accent: Color) {
+    val preview by produceState<LinkPreview?>(null, url) { value = LinkPreviews.load(url) }
+    val p = preview ?: return
+    val uri = LocalUriHandler.current
+    Column(
+        Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .clickable { runCatching { uri.openUri(p.url) } },
+    ) {
+        Row {
+            Box(Modifier.width(3.dp).height(IntrinsicHeight(p)).background(accent, RoundedCornerShape(2.dp)))
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(p.site, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                if (p.title.isNotEmpty()) {
+                    Text(p.title, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (p.description.isNotEmpty()) {
+                    Text(p.description, color = textColor.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        p.image?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp)),
+            )
+        }
+    }
+}
+
+private fun IntrinsicHeight(p: LinkPreview) = (if (p.description.isNotEmpty()) 64 else 44).dp
+
+// ---------- GIF ----------
+
+/** Анимированная GIF в сообщении (Android 9+ — с анимацией, ниже — первый кадр). */
+@Composable
+fun GifView(path: String, modifier: Modifier = Modifier) {
+    val drawable by produceState<Drawable?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    ImageDecoder.decodeDrawable(ImageDecoder.createSource(File(path)))
+                } else {
+                    Drawable.createFromPath(path)
+                }
+            }.getOrNull()
+        }
+    }
+    AndroidView(
+        factory = { ctx -> ImageView(ctx).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } },
+        update = { view ->
+            view.setImageDrawable(drawable)
+            (drawable as? AnimatedImageDrawable)?.let {
+                it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                it.start()
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GifThumb(file: File, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, file.path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 }) }.getOrNull()
+        }
+    }
+    Box(
+        Modifier.padding(3.dp).size(100.dp).clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        bitmap?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(100.dp)) }
+    }
+}
+
+// ---------- Панель: эмодзи, стикеры, GIF ----------
+
+private val stickerPacks = listOf(
+    listOf("😀", "😂", "🥹", "😍", "🥰", "😎", "🤩", "🤔", "😴", "😭", "😡", "🥳", "🤯", "😱", "🤗", "🙄", "😏", "🤪"),
+    listOf("🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🦄", "🐢", "🦋"),
+    listOf("🍕", "🍔", "🍟", "🌭", "🍿", "🍩", "🍪", "🎂", "🍫", "🍎", "🍓", "🍉", "🍺", "☕", "🍷", "🥂"),
+    listOf("👍", "👎", "👏", "🙏", "🤝", "💪", "👌", "✌️", "🤞", "🫶", "❤️", "🔥", "💯", "🎉", "✨", "💔"),
+    listOf("🚀", "🎁", "🏆", "🎮", "⚽", "🎵", "💡", "📌", "🌈", "☀️", "🌙", "⭐"),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ChatMediaPanel(
+    emojis: List<String>,
+    onEmoji: (String) -> Unit,
+    onSticker: (String) -> Unit,
+    gifs: List<File>,
+    onGif: (File) -> Unit,
+    onAddGif: () -> Unit,
+    onDeleteGif: (File) -> Unit,
+) {
+    val colors = LocalChatColors.current
+    var tab by remember { mutableIntStateOf(0) }
+    var pack by remember { mutableIntStateOf(0) }
+    Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.navigationBarsPadding()) {
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                listOf("😀", stringResource(R.string.stickers), "GIF").forEachIndexed { i, label ->
+                    Box(
+                        Modifier.padding(horizontal = 4.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (tab == i) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
+                            .clickable { tab = i }.padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(label, color = if (tab == i) colors.accentText else colors.meta, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            Box(Modifier.height(220.dp)) {
+                when (tab) {
+                    0 -> LazyVerticalGrid(columns = GridCells.Fixed(8), modifier = Modifier.fillMaxWidth()) {
+                        items(emojis) { e ->
+                            Box(Modifier.clickable { onEmoji(e) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(e, fontSize = 24.sp)
+                            }
+                        }
+                    }
+                    1 -> Column {
+                        Row(Modifier.padding(horizontal = 8.dp)) {
+                            stickerPacks.forEachIndexed { i, p ->
+                                Box(
+                                    Modifier.padding(2.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(if (pack == i) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
+                                        .clickable { pack = i }.padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) { Text(p.first(), fontSize = 22.sp) }
+                            }
+                        }
+                        LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
+                            items(stickerPacks[pack]) { e ->
+                                Box(Modifier.clickable { onSticker(e) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                                    Text(e, fontSize = 44.sp)
+                                }
+                            }
+                        }
+                    }
+                    else -> LazyVerticalGrid(columns = GridCells.Adaptive(106.dp), modifier = Modifier.fillMaxWidth()) {
+                        item {
+                            Box(
+                                Modifier.padding(3.dp).size(100.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onAddGif),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.gif_add))
+                                    Text(stringResource(R.string.gif_add), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        items(gifs, key = { it.path }) { f ->
+                            GifThumb(f, onClick = { onGif(f) }, onLongClick = { onDeleteGif(f) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -306,4 +306,14 @@
     <string name="ttl_row">Auto-delete timer</string>
     <string name="more">More</string>
     <string name="set_blocked">Blocked users</string>
+    <string name="stickers">Stickers</string>
+    <string name="priv_links">Link previews</string>
+    <string name="priv_links_desc">Load the page title and image on this device (the site will see your IP address)</string>
+    <string name="gif_add">Add GIF</string>
+    <string name="gif_too_big">GIF is too large (up to 900 KB) or unreadable</string>
+    <string name="gif_empty">Add a GIF from your device — it will appear here</string>
+    <string name="fmt_bold">Bold</string>
+    <string name="fmt_italic">Italic</string>
+    <string name="fmt_strike">Strikethrough</string>
+    <string name="fmt_code">Code</string>
 </resources>

@@ -574,7 +574,7 @@ class FirebaseBackend(
                         val chat = dao.getChat(chatId)
                         chat?.remoteId?.let { remote ->
                             val shown = if (chat.kind == ChatKind.GROUP) "${doc.getString("senderName").orEmpty()}: $text" else text
-                            Notifier.showMessage(context, settings, remote, chat.title, shown)
+                            Notifier.showMessage(context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown))
                         }
                     }
                 }
@@ -645,7 +645,7 @@ class FirebaseBackend(
     }
 
     /** Сообщение сразу появляется в Room, а в Firestore уходит в фоне (работает и офлайн). */
-    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null) {
+    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT) {
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
@@ -664,6 +664,7 @@ class FirebaseBackend(
                 replyToRemoteId = reply?.remoteId,
                 replyAuthor = replyAuthor,
                 replyText = replyText,
+                mediaType = mediaType,
                 senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
             )
         )
@@ -675,6 +676,7 @@ class FirebaseBackend(
             "timestamp" to FieldValue.serverTimestamp(),
         )
         if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
+        if (mediaType != MediaType.TEXT) data["mediaType"] = mediaType
         if (reply?.remoteId != null) {
             data["replyToId"] = reply.remoteId
             data["replyAuthor"] = replyAuthor.orEmpty()

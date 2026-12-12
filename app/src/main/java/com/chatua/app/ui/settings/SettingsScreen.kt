@@ -95,6 +95,7 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: Settings
     val showOnline by vm.showOnline.collectAsStateWithLifecycle()
     val showTyping by vm.showTyping.collectAsStateWithLifecycle()
     val sendRead by vm.sendReadReceipts.collectAsStateWithLifecycle()
+    val linkPreviews by vm.linkPreviews.collectAsStateWithLifecycle()
     val notifEnabled by vm.notificationsEnabled.collectAsStateWithLifecycle()
     val notifPreview by vm.notificationPreview.collectAsStateWithLifecycle()
     val background by vm.backgroundService.collectAsStateWithLifecycle()
@@ -190,6 +191,7 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: Settings
                         SwitchLine(stringResource(R.string.priv_last_seen), showOnline, vm::setShowOnline, stringResource(R.string.priv_last_seen_desc))
                         SwitchLine(stringResource(R.string.priv_typing), showTyping, vm::setShowTyping, stringResource(R.string.priv_typing_desc))
                         SwitchLine(stringResource(R.string.priv_read), sendRead, vm::setSendReadReceipts, stringResource(R.string.priv_read_desc))
+                        SwitchLine(stringResource(R.string.priv_links), linkPreviews, vm::setLinkPreviews, stringResource(R.string.priv_links_desc))
                     }
                 }
                 SettingsRow(

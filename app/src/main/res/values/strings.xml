@@ -310,4 +310,14 @@
     <string name="ttl_row">Видалення за таймером</string>
     <string name="more">Ще</string>
     <string name="set_blocked">Заблоковані</string>
+    <string name="stickers">Стікери</string>
+    <string name="priv_links">Попередній перегляд посилань</string>
+    <string name="priv_links_desc">Завантажувати заголовок і картинку сайту на цьому пристрої (сайт побачить вашу IP-адресу)</string>
+    <string name="gif_add">Додати GIF</string>
+    <string name="gif_too_big">GIF завеликий (до 900 КБ) або не читається</string>
+    <string name="gif_empty">Додайте GIF з пристрою — він з’явиться тут</string>
+    <string name="fmt_bold">Жирний</string>
+    <string name="fmt_italic">Курсив</string>
+    <string name="fmt_strike">Закреслений</string>
+    <string name="fmt_code">Код</string>
 </resources>

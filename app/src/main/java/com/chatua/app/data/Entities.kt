@@ -18,6 +18,9 @@ object MediaType {
     const val TEXT = 0
     const val VOICE = 1
     const val VIDEO = 2
+    /** Стикер: в тексте лежит эмодзи, файла нет. */
+    const val STICKER = 3
+    const val GIF = 4
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

@@ -39,6 +39,10 @@ class SettingsStore(private val context: Context) {
     private val _sendReadReceipts = MutableStateFlow(prefs.getBoolean(KEY_SEND_READ, true))
     val sendReadReceipts: StateFlow<Boolean> = _sendReadReceipts.asStateFlow()
 
+    private val _linkPreviews = MutableStateFlow(prefs.getBoolean(KEY_LINKS, true))
+    val linkPreviews: StateFlow<Boolean> = _linkPreviews.asStateFlow()
+    fun setLinkPreviews(value: Boolean) = putBoolean(KEY_LINKS, value, _linkPreviews)
+
     fun setShowOnline(value: Boolean) = putBoolean(KEY_SHOW_ONLINE, value, _showOnline)
     fun setShowTyping(value: Boolean) = putBoolean(KEY_SHOW_TYPING, value, _showTyping)
     fun setSendReadReceipts(value: Boolean) = putBoolean(KEY_SEND_READ, value, _sendReadReceipts)
@@ -85,6 +89,7 @@ class SettingsStore(private val context: Context) {
         const val KEY_SHOW_ONLINE = "show_online"
         const val KEY_SHOW_TYPING = "show_typing"
         const val KEY_SEND_READ = "send_read"
+        const val KEY_LINKS = "link_previews"
         const val KEY_NOTIFY = "notify"
         const val KEY_BACKGROUND = "background_service"
         const val KEY_PREVIEW = "notify_preview"

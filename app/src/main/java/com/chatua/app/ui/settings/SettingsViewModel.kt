@@ -53,6 +53,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val showOnline = settings.showOnline
     val showTyping = settings.showTyping
     val sendReadReceipts = settings.sendReadReceipts
+    val linkPreviews = settings.linkPreviews
+    fun setLinkPreviews(v: Boolean) = settings.setLinkPreviews(v)
     val notificationsEnabled = settings.notificationsEnabled
     val notificationPreview = settings.notificationPreview
     val backgroundService = settings.backgroundService

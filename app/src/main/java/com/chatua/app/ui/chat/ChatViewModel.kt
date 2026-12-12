@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.chatua.app.ChatUaApp
 import com.chatua.app.data.ChatEntity
+import com.chatua.app.data.MediaType
 import com.chatua.app.data.MessageEntity
 import com.chatua.app.data.PeerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,6 +75,10 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     fun onClose() = repo.closeChat(chatId)
+
+    fun sendSticker(emoji: String) {
+        viewModelScope.launch { repo.send(chatId, emoji, null, MediaType.STICKER) }
+    }
 
     fun send(text: String, replyTo: MessageEntity?) {
         viewModelScope.launch { repo.send(chatId, text, replyTo?.id) }
