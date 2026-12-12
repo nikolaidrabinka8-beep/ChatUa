@@ -14,6 +14,7 @@ import com.chatua.app.data.Locales
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -376,7 +377,10 @@ private fun AppearanceBlock(
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.accent_color), color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Accents.forEachIndexed { index, item ->
                 Box(
                     modifier = Modifier
