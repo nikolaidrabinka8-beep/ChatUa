@@ -553,6 +553,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 onPin = { vm.pin(if (current?.pinnedRemoteId == message.remoteId) null else message) },
                                 showSender = current?.kind == ChatKind.GROUP,
                                 linkPreviews = linkPreviewsOn,
+                                modifier = Modifier.animateItem(),
                                 canDelete = message.isOutgoing || message.remoteId == null ||
                                     (groupLike && current?.can(Rights.DELETE) == true),
                                 onReply = {
@@ -607,6 +608,7 @@ private fun MessageBubble(
     showSender: Boolean,
     canDelete: Boolean,
     linkPreviews: Boolean,
+    modifier: Modifier = Modifier,
     onReply: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -617,13 +619,13 @@ private fun MessageBubble(
     var menu by remember { mutableStateOf(false) }
 
     val shape = if (message.isOutgoing) {
-        RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)
+        RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp)
     } else {
-        RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
+        RoundedCornerShape(20.dp, 20.dp, 20.dp, 5.dp)
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start,

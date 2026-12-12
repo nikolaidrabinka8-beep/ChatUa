@@ -182,7 +182,14 @@ class MainActivity : ComponentActivity() {
                             onOpenChat = { id -> nav.navigate("chat/$id") { popUpTo("home") } },
                         )
                     }
-                    NavHost(navController = nav, startDestination = "home") {
+                    NavHost(
+                        navController = nav,
+                        startDestination = "home",
+                        enterTransition = { androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it / 5 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)) },
+                        exitTransition = { androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { -it / 8 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) },
+                        popEnterTransition = { androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { -it / 8 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)) },
+                        popExitTransition = { androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { it / 5 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) },
+                    ) {
                         composable("home") {
                             HomeScreen(
                                 onOpenChat = { nav.navigate("chat/$it") },

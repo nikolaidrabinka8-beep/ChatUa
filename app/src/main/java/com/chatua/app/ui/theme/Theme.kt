@@ -27,6 +27,10 @@ val Accents = listOf(
     Accent(R.string.accent_teal, Color(0xFF4FD1C5), Color(0xFF2BA6B5), Color(0xFF042A2E)),
     Accent(R.string.accent_poppy, Color(0xFFFF8A8A), Color(0xFFE0485E), Color(0xFF330A12)),
     Accent(R.string.accent_lavender, Color(0xFFB59CFF), Color(0xFF8A6CF0), Color(0xFF1A0F40)),
+    Accent(R.string.accent_emerald, Color(0xFF6EE7A8), Color(0xFF1FA971), Color(0xFF04271A)),
+    Accent(R.string.accent_sky, Color(0xFF7CC6FF), Color(0xFF3B82F6), Color(0xFF05213F)),
+    Accent(R.string.accent_rose, Color(0xFFFF9ACB), Color(0xFFD9468F), Color(0xFF3A0B24)),
+    Accent(R.string.accent_sunset, Color(0xFFFFB27A), Color(0xFFF0546B), Color(0xFF3A1208)),
 )
 
 data class ChatColors(

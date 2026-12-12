@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -164,7 +165,7 @@ fun ChatListScreen(
                 contentPadding = PaddingValues(bottom = bottomInset + 72.dp),
             ) {
                 items(chats, key = { it.id }) { chat ->
-                    Box {
+                    Box(Modifier.animateItem()) {
                         ChatRow(
                             chat = chat,
                             onClick = { onOpenChat(chat.id) },
@@ -262,12 +263,12 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontWeight = if (chat.unread > 0) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 16.5.sp,
                 )
                 Text(
                     text = formatListTime(chat.lastTimestamp),
-                    color = colors.meta,
+                    color = if (chat.unread > 0) colors.accentText else colors.meta,
                     fontSize = 12.sp,
                 )
             }
@@ -278,14 +279,17 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = colors.meta,
+                    color = if (chat.unread > 0) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f) else colors.meta,
                     fontSize = 14.sp,
                 )
                 if (chat.unread > 0) {
                     Box(
                         modifier = Modifier
-                            .background(colors.badge, RoundedCornerShape(50))
+                            .padding(start = 6.dp)
+                            .defaultMinSize(minWidth = 22.dp)
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.badge, colors.outgoingEnd)), RoundedCornerShape(50))
                             .padding(horizontal = 7.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = chat.unread.toString(),
