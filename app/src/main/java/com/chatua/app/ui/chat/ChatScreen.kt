@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -347,7 +348,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                     if (current?.remoteId != null && (current.kind == ChatKind.CONTACT || (groupLike && current.can(Rights.CHANGE_INFO)))) {
                         androidx.compose.foundation.layout.Box {
                             IconButton(onClick = { moreMenu = true }) {
-                                Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
                             }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                                 DropdownMenuItem(

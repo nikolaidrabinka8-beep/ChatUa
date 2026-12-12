@@ -1012,7 +1012,7 @@ class FirebaseBackend(
     /** Удаляет участника; если задано [banName] — ещё и вносит в чёрный список группы. */
     suspend fun removeMember(chat: ChatEntity, uid: String, banName: String? = null): String? = updateChatDoc(
         chat,
-        (if (banName != null) mapOf("banned.$uid" to banName) else emptyMap<String, Any?>()) + mapOf(
+        (if (banName != null) mapOf<String, Any>("banned.$uid" to banName) else emptyMap<String, Any>()) + mapOf<String, Any>(
             "members" to FieldValue.arrayRemove(uid),
             "memberNames.$uid" to FieldValue.delete(),
             "memberUsernames.$uid" to FieldValue.delete(),
