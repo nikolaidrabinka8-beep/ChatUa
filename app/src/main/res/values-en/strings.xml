@@ -276,4 +276,13 @@
     <string name="call_need_mic">Microphone permission is required</string>
     <string name="call_unavailable">Calls unavailable</string>
     <string name="call_busy">Line busy</string>
+    <string name="call_log_done">📞 Call · %1$s</string>
+    <string name="call_log_declined">📞 Declined call</string>
+    <string name="call_log_no_answer">📞 No answer</string>
+    <string name="call_log_cancelled">📞 Cancelled call</string>
+    <string name="call_missed">Missed call</string>
+    <string name="call_duration">Call lasted %1$s</string>
+    <string name="call_camera">Camera</string>
+    <string name="call_screen">Screen</string>
+    <string name="call_need_camera">Camera permission is required</string>
 </resources>

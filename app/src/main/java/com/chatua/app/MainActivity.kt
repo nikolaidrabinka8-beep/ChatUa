@@ -75,6 +75,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Android 14+: чтобы входящий звонок открывался на весь экран, нужно разрешение. Просим один раз.
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val nm = getSystemService(android.app.NotificationManager::class.java)
+                val prefs = getSharedPreferences("calls", MODE_PRIVATE)
+                if (!nm.canUseFullScreenIntent() && !prefs.getBoolean("fsi_asked", false)) {
+                    prefs.edit().putBoolean("fsi_asked", true).apply()
+                    startActivity(
+                        android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            android.net.Uri.parse("package:$packageName"),
+                        ),
+                    )
+                }
+            }
+        }
         // Входящий звонок показывается поверх экрана блокировки.
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)

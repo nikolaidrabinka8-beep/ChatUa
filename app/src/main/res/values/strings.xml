@@ -280,4 +280,13 @@
     <string name="call_need_mic">Потрібен дозвіл на мікрофон</string>
     <string name="call_unavailable">Дзвінок недоступний</string>
     <string name="call_busy">Лінія зайнята</string>
+    <string name="call_log_done">📞 Дзвінок · %1$s</string>
+    <string name="call_log_declined">📞 Відхилений дзвінок</string>
+    <string name="call_log_no_answer">📞 Без відповіді</string>
+    <string name="call_log_cancelled">📞 Скасований дзвінок</string>
+    <string name="call_missed">Пропущений дзвінок</string>
+    <string name="call_duration">Розмова тривала %1$s</string>
+    <string name="call_camera">Камера</string>
+    <string name="call_screen">Екран</string>
+    <string name="call_need_camera">Потрібен дозвіл на камеру</string>
 </resources>

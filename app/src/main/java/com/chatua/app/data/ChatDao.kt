@@ -20,6 +20,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE remoteId = :remoteId LIMIT 1")
     suspend fun getChatByRemoteId(remoteId: String): ChatEntity?
 
+    @Query("SELECT * FROM chats WHERE peerUid = :uid AND kind = 0 LIMIT 1")
+    suspend fun getChatByPeer(uid: String): ChatEntity?
+
     @Insert
     suspend fun insertChat(chat: ChatEntity): Long
 

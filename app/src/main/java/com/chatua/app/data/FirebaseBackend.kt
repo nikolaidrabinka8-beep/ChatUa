@@ -1040,6 +1040,12 @@ class FirebaseBackend(
         }
     }
 
+    /** Пишет в личный чат с [peerUid] запись о звонке (обычным сообщением). */
+    suspend fun logCall(peerUid: String, text: String) {
+        val chat = dao.getChatByPeer(peerUid) ?: return
+        sendMessage(chat, text)
+    }
+
     // ---------- Закреп ----------
     suspend fun setPinned(chat: ChatEntity, message: MessageEntity?): String? = updateChatDoc(
         chat,

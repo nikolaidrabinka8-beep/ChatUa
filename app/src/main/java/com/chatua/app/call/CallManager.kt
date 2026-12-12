@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.projection.MediaProjection
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
@@ -31,10 +32,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.MediaStreamTrack
+import org.webrtc.RtpSender
+import org.webrtc.RtpTransceiver
+import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoCapturer
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
 import org.webrtc.DataChannel
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
@@ -55,6 +73,10 @@ data class CallState(
     val muted: Boolean = false,
     val speaker: Boolean = false,
     val startedAt: Long = 0,
+    val camera: Boolean = false,
+    val screen: Boolean = false,
+    /** Что показывает собеседник: 0 — ничего, 1 — камеру, 2 — экран. */
+    val remoteVideo: Int = 0,
 )
 
 /**
@@ -81,11 +103,24 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
     private var timeoutJob: Job? = null
     private var ringtone: Ringtone? = null
 
+    // Видео: камера или показ экрана (по одной дорожке за раз).
+    val eglBase: EglBase by lazy { EglBase.create() }
+    val localVideo = MutableStateFlow<VideoTrack?>(null)
+    val remoteVideoTrack = MutableStateFlow<VideoTrack?>(null)
+    private var capturer: VideoCapturer? = null
+    private var helper: SurfaceTextureHelper? = null
+    private var videoSource: VideoSource? = null
+    private var videoTrack: VideoTrack? = null
+    private var videoSender: RtpSender? = null
+
     private val factory: PeerConnectionFactory by lazy {
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions(),
         )
-        PeerConnectionFactory.builder().createPeerConnectionFactory()
+        PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
     }
 
     init {
@@ -127,7 +162,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         startRinging(name)
         timeoutJob = scope.launch {
             delay(45_000)
-            if (_state.value.phase == CallPhase.INCOMING) finish(null)
+            if (_state.value.phase == CallPhase.INCOMING) finish(null, missed = true)
         }
     }
 
@@ -236,9 +271,14 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         callReg = ref.addSnapshotListener { snap, _ ->
             if (snap == null || !snap.exists()) return@addSnapshotListener
             when (snap.getString("state")) {
-                "ended" -> finish(R.string.call_ended)
+                "ended" -> finish(R.string.call_ended, missed = !isCaller && _state.value.phase == CallPhase.INCOMING)
                 "declined" -> finish(R.string.call_declined)
                 "busy" -> finish(R.string.call_busy)
+            }
+            val peer = _state.value.peerUid
+            if (peer.isNotEmpty()) {
+                val rv = when (snap.getString("video_$peer")) { "camera" -> 1; "screen" -> 2; else -> 0 }
+                if (rv != _state.value.remoteVideo) _state.update { it.copy(remoteVideo = rv) }
             }
             val answer = snap.get("answer") as? Map<*, *>
             val sdp = answer?.get("sdp") as? String
@@ -342,12 +382,21 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
             override fun onRemoveStream(p0: MediaStream?) {}
             override fun onDataChannel(p0: DataChannel?) {}
             override fun onRenegotiationNeeded() {}
+            override fun onTrack(p0: RtpTransceiver?) {
+                val t = p0?.receiver?.track()
+                if (t is VideoTrack) scope.launch { remoteVideoTrack.value = t }
+            }
         }) ?: error("PeerConnection")
         val source = factory.createAudioSource(MediaConstraints())
         val audio = factory.createAudioTrack("audio0", source)
         audio.setEnabled(!_state.value.muted)
         conn.addTrack(audio, listOf("stream0"))
         track = audio
+        // Видео-транссивер заводим сразу (sendrecv): камеру и экран потом включаем без пересогласования.
+        videoSender = conn.addTransceiver(
+            MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV),
+        ).sender
         pc = conn
         return conn
     }
@@ -359,12 +408,15 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         audio().isSpeakerphoneOn = _state.value.speaker
     }
 
-    private fun finish(note: Int?) {
-        if (_state.value.phase == CallPhase.IDLE && pc == null) return
+    private fun finish(note: Int?, missed: Boolean = false) {
+        val before = _state.value
+        if (before.phase == CallPhase.IDLE && pc == null) return
+        val wasCaller = isCaller
+        val seconds = if (before.startedAt > 0) (System.currentTimeMillis() - before.startedAt) / 1000 else -1L
         timeoutJob?.cancel()
         callReg?.remove(); callReg = null
         candidatesReg?.remove(); candidatesReg = null
-        runCatching { pc?.close() }
+        val conn = pc
         pc = null
         track = null
         callRef = null
@@ -372,6 +424,12 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         remoteSet = false
         pendingRemote.clear()
         pendingLocal.clear()
+        remoteVideoTrack.value = null
+        scope.launch {
+            stopVideoInternal()
+            runCatching { conn?.close() }
+            videoSender = null
+        }
         stopRinging()
         runCatching {
             audio().mode = AudioManager.MODE_NORMAL
@@ -380,7 +438,150 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         context.stopService(Intent(context, CallService::class.java))
         NotificationManagerCompat.from(context).cancel(NOTIF_ID)
         _state.value = CallState()
-        if (note != null) toast(note)
+
+        val duration = if (seconds >= 0) "%02d:%02d".format(seconds / 60, seconds % 60) else null
+        when {
+            duration != null -> Toast.makeText(context, context.getString(R.string.call_duration, duration), Toast.LENGTH_LONG).show()
+            note != null -> toast(note)
+        }
+        if (missed) showMissed(before.peerName)
+        // Запись о звонке в чат пишет звонивший: так её видят оба.
+        if (wasCaller && before.peerUid.isNotEmpty()) {
+            val text = when {
+                duration != null -> context.getString(R.string.call_log_done, duration)
+                note == R.string.call_busy || note == R.string.call_unavailable -> null
+                note == R.string.call_declined -> context.getString(R.string.call_log_declined)
+                note == R.string.call_no_answer -> context.getString(R.string.call_log_no_answer)
+                before.phase == CallPhase.OUTGOING -> context.getString(R.string.call_log_cancelled)
+                else -> null
+            }
+            if (text != null) scope.launch(Dispatchers.IO) { backend.logCall(before.peerUid, text) }
+        }
+    }
+
+    private fun showMissed(name: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        ensureChannel()
+        val open = PendingIntent.getActivity(
+            context, 4,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(context, CALL_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_chat)
+            .setContentTitle(name.ifBlank { context.getString(R.string.default_user) })
+            .setContentText(context.getString(R.string.call_missed))
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        NotificationManagerCompat.from(context).notify(NOTIF_ID + 1, n)
+    }
+
+    private fun ensureChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CALL_CHANNEL, context.getString(R.string.call_incoming), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { setSound(null, null) },
+            )
+        }
+    }
+
+    // ---------- Камера и показ экрана ----------
+    fun startCamera() {
+        if (pc == null) return
+        scope.launch {
+            stopVideoInternal()
+            try {
+                val enumerator = Camera2Enumerator(context)
+                val name = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+                    ?: enumerator.deviceNames.firstOrNull() ?: error("no camera")
+                val cap = enumerator.createCapturer(name, null) ?: error("no capturer")
+                beginVideo(cap, screencast = false, width = 960, height = 540, fps = 24)
+                _state.update { it.copy(camera = true, screen = false) }
+                publishVideoFlag("camera")
+                startService(camera = true)
+            } catch (e: Exception) {
+                toast(R.string.call_unavailable)
+            }
+        }
+    }
+
+    fun startScreen(data: Intent) {
+        if (pc == null) return
+        scope.launch {
+            stopVideoInternal()
+            try {
+                CallService.screenReady.value = false
+                startService(screen = true)
+                withTimeoutOrNull(3_000) { CallService.screenReady.first { it } }
+                val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback() {
+                    override fun onStop() { scope.launch { stopVideo() } }
+                })
+                val dm = context.resources.displayMetrics
+                val scale = minOf(1.0, 1280.0 / maxOf(dm.widthPixels, dm.heightPixels))
+                val w = ((dm.widthPixels * scale).toInt() / 2) * 2
+                val h = ((dm.heightPixels * scale).toInt() / 2) * 2
+                beginVideo(cap, screencast = true, width = w, height = h, fps = 15)
+                _state.update { it.copy(camera = false, screen = true) }
+                publishVideoFlag("screen")
+            } catch (e: Exception) {
+                startService()
+                toast(R.string.call_unavailable)
+            }
+        }
+    }
+
+    fun switchCamera() {
+        (capturer as? CameraVideoCapturer)?.switchCamera(null)
+    }
+
+    suspend fun stopVideo() {
+        stopVideoInternal()
+        if (_state.value.phase != CallPhase.IDLE) {
+            publishVideoFlag(null)
+            startService()
+        }
+    }
+
+    private fun beginVideo(cap: VideoCapturer, screencast: Boolean, width: Int, height: Int, fps: Int) {
+        val texture = SurfaceTextureHelper.create("capture", eglBase.eglBaseContext)
+        val source = factory.createVideoSource(screencast)
+        cap.initialize(texture, context, source.capturerObserver)
+        cap.startCapture(width, height, fps)
+        val t = factory.createVideoTrack("video0", source)
+        videoSender?.setTrack(t, false)
+        capturer = cap
+        helper = texture
+        videoSource = source
+        videoTrack = t
+        localVideo.value = t
+    }
+
+    private suspend fun stopVideoInternal() {
+        val cap = capturer
+        val texture = helper
+        val source = videoSource
+        val t = videoTrack
+        capturer = null; helper = null; videoSource = null; videoTrack = null
+        localVideo.value = null
+        _state.update { it.copy(camera = false, screen = false) }
+        if (cap == null) return
+        runCatching { videoSender?.setTrack(null, false) }
+        withContext(Dispatchers.Default) {
+            runCatching { cap.stopCapture() }
+            runCatching { cap.dispose() }
+            runCatching { t?.dispose() }
+            runCatching { source?.dispose() }
+            runCatching { texture?.dispose() }
+        }
+    }
+
+    private fun publishVideoFlag(kind: String?) {
+        val me = backend.user.value ?: return
+        callRef?.update("video_${me.uid}", kind ?: FieldValue.delete())
     }
 
     // ---------- Звонок и уведомление ----------
@@ -392,12 +593,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        if (Build.VERSION.SDK_INT >= 26) {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CALL_CHANNEL, context.getString(R.string.call_incoming), NotificationManager.IMPORTANCE_HIGH)
-                    .apply { setSound(null, null) },
-            )
-        }
+        ensureChannel()
         val open = PendingIntent.getActivity(
             context, 1,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -428,8 +624,13 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         ringtone = null
     }
 
-    private fun startService() {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, CallService::class.java)) }
+    private fun startService(camera: Boolean = false, screen: Boolean = false) {
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, CallService::class.java).putExtra("camera", camera).putExtra("screen", screen),
+            )
+        }
     }
 
     companion object {
@@ -448,7 +649,6 @@ private open class SdpAdapter : SdpObserver {
 
 private val audioOnly = MediaConstraints().apply {
     mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-    mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "false"))
 }
 
 private suspend fun PeerConnection.createOfferAwait(): SessionDescription = suspendCancellableCoroutine { c ->
