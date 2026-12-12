@@ -905,9 +905,9 @@ private fun InputBar(
                         unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                    )
-                },
+                    ),
                 )
+                }
                 IconButton(onClick = onSoon) {
                     Icon(Icons.Filled.AttachFile, contentDescription = stringResource(R.string.attach), tint = colors.meta)
                 }
