@@ -21,6 +21,10 @@ object MediaType {
     /** Стикер: в тексте лежит эмодзи, файла нет. */
     const val STICKER = 3
     const val GIF = 4
+    /** Фото, видео-файл и произвольный файл. */
+    const val IMAGE = 5
+    const val VIDEO_FILE = 6
+    const val FILE = 7
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])
@@ -91,6 +95,10 @@ data class MessageEntity(
     val reactions: String = "",
     /** Кому принадлежало сообщение до пересылки. */
     val forwardFrom: String? = null,
+    /** Для фото, видео и файлов: исходное имя, размер и число частей (0 — файл в самом сообщении). */
+    val fileName: String? = null,
+    val fileSize: Long = 0,
+    val chunks: Int = 0,
 )
 
 /** Реакции на сообщение: хранятся как JSON-объект uid → эмодзи. */

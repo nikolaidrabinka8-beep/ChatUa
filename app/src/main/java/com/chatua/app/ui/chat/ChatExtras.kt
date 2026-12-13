@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.chatua.app.R
+import androidx.compose.foundation.shape.CircleShape
 import com.chatua.app.data.can
 import androidx.compose.foundation.verticalScroll
 import com.chatua.app.ui.displayTitle
@@ -565,4 +566,127 @@ fun ReactionChips(reactions: Map<String, String>, myUid: String?, textColor: Col
             }
         }
     }
+}
+
+// ---------- Фото, видео и файлы в сообщении ----------
+
+private fun formatSize(bytes: Long): String =
+    if (bytes >= 1_000_000) "%.1f MB".format(bytes / 1_000_000.0) else "${maxOf(1L, bytes / 1000)} KB"
+
+private fun openFile(context: android.content.Context, path: String, fallbackMime: String) {
+    runCatching {
+        val file = File(path)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val ext = file.extension.lowercase()
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: fallbackMime
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(android.content.Intent.createChooser(intent, null))
+    }.onFailure {
+        android.widget.Toast.makeText(context, R.string.fl_open_failed, android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, accent: Color, onDownload: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val path = message.mediaPath?.takeIf { File(it).exists() }
+    var busy by remember { mutableStateOf(false) }
+    val name = message.fileName ?: message.text
+    if (path == null) {
+        Row(
+            Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = !busy) { busy = true; onDownload() }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                Text(if (busy) "…" else "⬇", fontSize = 20.sp, color = textColor)
+            }
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(name, color = textColor, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    formatSize(message.fileSize) + " · " + stringResource(R.string.fl_download),
+                    color = textColor.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        return
+    }
+    when (message.mediaType) {
+        com.chatua.app.data.MediaType.IMAGE -> {
+            val bmp by produceState<android.graphics.Bitmap?>(null, path) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val o = BitmapFactory.Options().apply { inSampleSize = 2 }
+                        BitmapFactory.decodeFile(path, o)
+                    }.getOrNull()
+                }
+            }
+            bmp?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = name,
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.width(240.dp).clip(RoundedCornerShape(12.dp)).clickable { openFile(context, path, "image/*") },
+                )
+            }
+        }
+        com.chatua.app.data.MediaType.VIDEO_FILE -> {
+            val frame by produceState<android.graphics.Bitmap?>(null, path) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val r = android.media.MediaMetadataRetriever()
+                        try { r.setDataSource(path); r.getFrameAtTime(0) } finally { r.release() }
+                    }.getOrNull()
+                }
+            }
+            Box(
+                Modifier.width(240.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.35f))
+                    .clickable { openFile(context, path, "video/*") },
+                contentAlignment = Alignment.Center,
+            ) {
+                frame?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+                Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Text("▶", color = Color.White, fontSize = 22.sp)
+                }
+                Text(
+                    formatSize(message.fileSize),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                )
+            }
+        }
+        else -> Row(
+            Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(10.dp)).clickable { openFile(context, path, "*/*") }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                Text("📄", fontSize = 20.sp)
+            }
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(name, color = textColor, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(formatSize(message.fileSize), color = textColor.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/** Выбор, что прикрепить: фото, видео или файл. */
+@Composable
+fun AttachDialog(onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit, onFile: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.fl_attach)) },
+        text = {
+            Column {
+                androidx.compose.material3.TextButton(onClick = onPhoto) { Text("📷  " + stringResource(R.string.fl_photo)) }
+                androidx.compose.material3.TextButton(onClick = onVideo) { Text("🎬  " + stringResource(R.string.fl_video)) }
+                androidx.compose.material3.TextButton(onClick = onFile) { Text("📎  " + stringResource(R.string.fl_file)) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

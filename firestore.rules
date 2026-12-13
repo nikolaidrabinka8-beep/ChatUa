@@ -113,6 +113,18 @@ service cloud.firestore {
       allow delete: if request.auth != null && isGroup(resource.data) && isOwner(resource.data);
 
       match /messages/{msgId} {
+        // Части больших файлов (фото, видео, файлы): читают участники, пишет и удаляет автор сообщения.
+        match /parts/{partId} {
+          allow read: if request.auth != null
+            && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+          allow create: if request.auth != null
+            && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+            && canPost(get(/databases/$(database)/documents/chats/$(chatId)).data);
+          allow delete: if request.auth != null
+            && (get(/databases/$(database)/documents/chats/$(chatId)/messages/$(msgId)).data.senderId == request.auth.uid
+                || right(get(/databases/$(database)/documents/chats/$(chatId)).data, 'delete'));
+        }
+
         allow read: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         allow create: if request.auth != null

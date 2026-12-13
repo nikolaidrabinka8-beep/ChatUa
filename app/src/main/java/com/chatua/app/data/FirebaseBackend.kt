@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import com.chatua.app.media.fileLabel
+import com.chatua.app.media.FilePicker
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
 
@@ -520,6 +522,7 @@ class FirebaseBackend(
 
     private companion object {
         const val MAX_MEDIA_BYTES = 900_000
+        const val CHUNK_BYTES = 700_000
     }
 
     private fun readReactions(doc: DocumentSnapshot): String {
@@ -565,7 +568,7 @@ class FirebaseBackend(
             val durationMs = doc.getLong("durationMs") ?: 0L
             var mediaPath = existing?.mediaPath
             if (mediaType != MediaType.TEXT && (mediaPath == null || !java.io.File(mediaPath).exists())) {
-                doc.getBlob("data")?.toBytes()?.let { mediaPath = MediaFiles.store(context, doc.id, mediaType, it).absolutePath }
+                doc.getBlob("data")?.toBytes()?.let { mediaPath = MediaFiles.store(context, doc.id, mediaType, it, MediaFiles.extOf(doc.getString("fileName"))).absolutePath }
             }
             if (existing == null) {
                 val incoming = sender != uid && !doc.metadata.hasPendingWrites()
@@ -583,6 +586,9 @@ class FirebaseBackend(
                         replyText = doc.getString("replyText"),
                         reactions = readReactions(doc),
                         forwardFrom = doc.getString("forwardFrom"),
+                        fileName = doc.getString("fileName"),
+                        fileSize = doc.getLong("fileSize") ?: 0L,
+                        chunks = (doc.getLong("chunks") ?: 0L).toInt(),
                         mediaType = mediaType,
                         mediaPath = mediaPath,
                         durationMs = durationMs,
@@ -840,8 +846,88 @@ class FirebaseBackend(
     fun deleteMessage(chat: ChatEntity, message: MessageEntity) {
         val chatRemote = chat.remoteId ?: return
         val messageRemote = message.remoteId ?: return
-        requireDb().collection("chats").document(chatRemote)
-            .collection("messages").document(messageRemote).delete()
+        val ref = requireDb().collection("chats").document(chatRemote).collection("messages").document(messageRemote)
+        if (message.chunks > 0) {
+            // Сначала части файла (правила проверяют автора по самому сообщению), потом само сообщение.
+            scope.launch {
+                runCatching { for (i in 0 until message.chunks) ref.collection("parts").document(i.toString()).delete().await() }
+                ref.delete()
+            }
+        } else {
+            ref.delete()
+        }
+    }
+
+    /**
+     * Фото, видео и файлы. Firebase Storage на бесплатном тарифе недоступен, поэтому файл до ~0,8 МБ
+     * лежит прямо в сообщении, а более крупный (до 8 МБ) режется на части в подколлекции parts.
+     * Отправка идёт в фоне; при сбое сообщение убирается из чата.
+     */
+    suspend fun sendFile(chat: ChatEntity, type: Int, bytes: ByteArray, name: String, forwardFrom: String? = null): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        val remoteChat = chat.remoteId ?: return null
+        if (bytes.size > FilePicker.MAX_FILE_BYTES) return s(R.string.fl_too_big)
+        val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
+        val now = System.currentTimeMillis()
+        val label = fileLabel(type, name)
+        val stored = MediaFiles.store(context, ref.id, type, bytes, MediaFiles.extOf(name))
+        val chunks = if (bytes.size <= MAX_MEDIA_BYTES) 0 else (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
+        dao.insertMessage(
+            MessageEntity(
+                chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
+                mediaType = type, mediaPath = stored.absolutePath,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                forwardFrom = forwardFrom, fileName = name, fileSize = bytes.size.toLong(), chunks = chunks,
+            )
+        )
+        dao.updateLast(chat.id, label, now, 0)
+        val data = mutableMapOf<String, Any>(
+            "senderId" to me.uid,
+            "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+            "text" to label,
+            "timestamp" to FieldValue.serverTimestamp(),
+            "mediaType" to type,
+            "fileName" to name,
+            "fileSize" to bytes.size.toLong(),
+        )
+        if (forwardFrom != null) data["forwardFrom"] = forwardFrom
+        if (chunks == 0) data["data"] = com.google.firebase.firestore.Blob.fromBytes(bytes) else data["chunks"] = chunks
+        val gen = generation
+        scope.launch {
+            try {
+                for (i in 0 until chunks) {
+                    val part = bytes.copyOfRange(i * CHUNK_BYTES, minOf(bytes.size, (i + 1) * CHUNK_BYTES))
+                    ref.collection("parts").document(i.toString())
+                        .set(mapOf("d" to com.google.firebase.firestore.Blob.fromBytes(part))).await()
+                }
+                ref.set(data).await()
+            } catch (e: Exception) {
+                post(gen) { dao.deleteMessageByRemoteId(ref.id) }
+            }
+        }
+        return null
+    }
+
+    /** Скачивает части большого файла и собирает его на устройстве. Возвращает текст ошибки или null. */
+    suspend fun downloadFile(chat: ChatEntity, message: MessageEntity): String? {
+        val chatRemote = chat.remoteId ?: return null
+        val messageRemote = message.remoteId ?: return null
+        return try {
+            withTimeout<String?>(90_000) {
+                val out = java.io.ByteArrayOutputStream()
+                for (i in 0 until message.chunks) {
+                    val part = requireDb().collection("chats").document(chatRemote)
+                        .collection("messages").document(messageRemote)
+                        .collection("parts").document(i.toString()).get().await()
+                    out.write(part.getBlob("d")?.toBytes() ?: return@withTimeout s(R.string.fl_download_failed))
+                }
+                val stored = MediaFiles.store(context, messageRemote, message.mediaType, out.toByteArray(), MediaFiles.extOf(message.fileName))
+                dao.updateMessage(message.copy(mediaPath = stored.absolutePath))
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
     }
 
     /** Отметить чат прочитанным у меня (и сообщить об этом собеседнику). */

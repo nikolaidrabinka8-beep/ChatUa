@@ -359,4 +359,12 @@
     <string name="ms_select">Вибрати</string>
     <string name="ms_forwarded">Переслано</string>
     <string name="ms_fwd_from">Переслано від %1$s</string>
+    <string name="fl_too_big">Файл завеликий або не читається (макс. 8 МБ)</string>
+    <string name="fl_download_failed">Не вдалося завантажити файл</string>
+    <string name="fl_open_failed">Немає програми для відкриття</string>
+    <string name="fl_download">Завантажити</string>
+    <string name="fl_attach">Прикріпити</string>
+    <string name="fl_photo">Фото</string>
+    <string name="fl_video">Відео</string>
+    <string name="fl_file">Файл</string>
 </resources>

@@ -102,6 +102,22 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     fun cancelScheduled(id: Long) = prefs.cancelScheduled(id)
     val scheduled = prefs.scheduled.map { list -> list.filter { it.chatId == chatId } }
 
+    fun sendPicked(uri: android.net.Uri, type: Int, onError: (String) -> Unit) {
+        val ctx = getApplication<android.app.Application>()
+        viewModelScope.launch {
+            val picked = com.chatua.app.media.FilePicker.load(ctx, uri, type)
+            if (picked == null) {
+                onError(ctx.getString(com.chatua.app.R.string.fl_too_big))
+                return@launch
+            }
+            repo.sendFile(chatId, type, picked.bytes, picked.name)?.let(onError)
+        }
+    }
+
+    fun download(message: MessageEntity, onError: (String) -> Unit) {
+        viewModelScope.launch { repo.downloadFile(chatId, message.id)?.let(onError) }
+    }
+
     fun sendSticker(emoji: String) {
         viewModelScope.launch { repo.send(chatId, emoji, null, MediaType.STICKER) }
     }

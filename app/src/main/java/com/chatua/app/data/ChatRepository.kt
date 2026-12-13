@@ -85,6 +85,29 @@ class ChatRepository(
         return null
     }
 
+    suspend fun sendFile(chatId: Long, type: Int, bytes: ByteArray, name: String): String? {
+        val chat = dao.getChat(chatId) ?: return null
+        if (chat.remoteId != null) return backend.sendFile(chat, type, bytes, name)
+        val now = System.currentTimeMillis()
+        val stored = com.chatua.app.media.MediaFiles.store(context, "local_$now", type, bytes, com.chatua.app.media.MediaFiles.extOf(name))
+        val label = com.chatua.app.media.fileLabel(type, name)
+        dao.insertMessage(
+            MessageEntity(
+                chatId = chatId, text = label, timestamp = now, isOutgoing = true,
+                isRead = chat.kind == ChatKind.SAVED,
+                mediaType = type, mediaPath = stored.absolutePath, fileName = name, fileSize = bytes.size.toLong(),
+            )
+        )
+        dao.updateLast(chatId, label, now, 0)
+        return null
+    }
+
+    suspend fun downloadFile(chatId: Long, messageId: Long): String? {
+        val chat = dao.getChat(chatId) ?: return null
+        val message = dao.getMessage(messageId) ?: return null
+        return backend.downloadFile(chat, message)
+    }
+
     suspend fun send(chatId: Long, text: String, replyToId: Long? = null, mediaType: Int = MediaType.TEXT) {
         val clean = text.trim()
         if (clean.isEmpty()) return
@@ -125,9 +148,11 @@ class ChatRepository(
         if (chat.kind == ChatKind.BROADCAST && !chat.can(Rights.POST)) return
         val origin = m.forwardFrom ?: from
         val path = m.mediaPath
-        val isFile = (m.mediaType == MediaType.VOICE || m.mediaType == MediaType.VIDEO || m.mediaType == MediaType.GIF) && path != null
+        val isRaw = m.mediaType == MediaType.IMAGE || m.mediaType == MediaType.VIDEO_FILE || m.mediaType == MediaType.FILE
+        val isFile = (isRaw || m.mediaType == MediaType.VOICE || m.mediaType == MediaType.VIDEO || m.mediaType == MediaType.GIF) && path != null
         if (chat.remoteId != null) {
-            if (isFile && java.io.File(path!!).exists()) backend.sendMedia(chat, m.mediaType, java.io.File(path), m.durationMs, origin)
+            if (isRaw && path != null && java.io.File(path).exists()) backend.sendFile(chat, m.mediaType, java.io.File(path).readBytes(), m.fileName ?: "file", origin)
+            else if (isFile && java.io.File(path!!).exists()) backend.sendMedia(chat, m.mediaType, java.io.File(path), m.durationMs, origin)
             else if (!isFile) backend.sendMessage(chat, m.text, null, m.mediaType, origin)
         } else if (!isFile) {
             send(targetId, m.text, null, m.mediaType)

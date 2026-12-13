@@ -218,6 +218,24 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     var moreMenu by remember { mutableStateOf(false) }
     var gifs by remember { mutableStateOf(com.chatua.app.media.GifLibrary.list(context)) }
+    var showAttach by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.sendPicked(uri, MediaType.IMAGE, showError)
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.sendPicked(uri, MediaType.VIDEO_FILE, showError)
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.sendPicked(uri, MediaType.FILE, showError)
+    }
+    if (showAttach) {
+        com.chatua.app.ui.chat.AttachDialog(
+            onDismiss = { showAttach = false },
+            onPhoto = { showAttach = false; photoPicker.launch("image/*") },
+            onVideo = { showAttach = false; videoPicker.launch("video/*") },
+            onFile = { showAttach = false; filePicker.launch("*/*") },
+        )
+    }
     val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             if (com.chatua.app.media.GifLibrary.add(context, uri)) gifs = com.chatua.app.media.GifLibrary.list(context)
@@ -576,7 +594,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             editing = null
                             replyTo = null
                         },
-                        onSoon = { Toast.makeText(context, context.getString(R.string.soon), Toast.LENGTH_SHORT).show() },
+                        onSoon = { showAttach = true },
                     )
                     if (showEmoji) {
                         com.chatua.app.ui.chat.ChatMediaPanel(
@@ -640,6 +658,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 onForward = { forwardItems = listOf(message) },
                                 myUid = vm.myUid,
                                 onReact = { vm.react(message, it) },
+                                onDownload = { vm.download(message, showError) },
                                 onQuoteClick = {
                                     val target = message.replyToRemoteId
                                     val index = rows.indexOfFirst {
@@ -692,6 +711,7 @@ private fun MessageBubble(
     onForward: () -> Unit,
     myUid: String?,
     onReact: (String?) -> Unit,
+    onDownload: () -> Unit,
     onQuoteClick: () -> Unit,
 ) {
     val colors = LocalChatColors.current
@@ -788,6 +808,8 @@ private fun MessageBubble(
                                 com.chatua.app.ui.chat.GifView(path, Modifier.width(220.dp))
                             } else Text(message.text, fontSize = 16.sp, color = textColor)
                         }
+                        MediaType.IMAGE, MediaType.VIDEO_FILE, MediaType.FILE ->
+                            com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, onDownload)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath

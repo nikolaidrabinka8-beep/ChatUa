@@ -355,4 +355,12 @@
     <string name="ms_select">Select</string>
     <string name="ms_forwarded">Forwarded</string>
     <string name="ms_fwd_from">Forwarded from %1$s</string>
+    <string name="fl_too_big">File is too big or unreadable (max 8 MB)</string>
+    <string name="fl_download_failed">Could not download the file</string>
+    <string name="fl_open_failed">No app to open this file</string>
+    <string name="fl_download">Download</string>
+    <string name="fl_attach">Attach</string>
+    <string name="fl_photo">Photo</string>
+    <string name="fl_video">Video</string>
+    <string name="fl_file">File</string>
 </resources>
