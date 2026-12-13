@@ -102,6 +102,12 @@ class ChatRepository(
         return null
     }
 
+    suspend fun sendBigFile(chatId: Long, type: Int, name: String, size: Long, uri: android.net.Uri): String? {
+        val chat = dao.getChat(chatId) ?: return null
+        if (chat.remoteId == null) return context.getString(R.string.fl_too_big)
+        return backend.sendP2pFile(chat, type, name, size, uri)
+    }
+
     suspend fun downloadFile(chatId: Long, messageId: Long): String? {
         val chat = dao.getChat(chatId) ?: return null
         val message = dao.getMessage(messageId) ?: return null

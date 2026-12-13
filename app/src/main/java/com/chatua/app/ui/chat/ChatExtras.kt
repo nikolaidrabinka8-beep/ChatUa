@@ -589,18 +589,18 @@ private fun openFile(context: android.content.Context, path: String, fallbackMim
 }
 
 @Composable
-fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, accent: Color, onDownload: () -> Unit) {
+fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, accent: Color, progress: Int?, onDownload: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val path = message.mediaPath?.takeIf { File(it).exists() }
     var busy by remember { mutableStateOf(false) }
     val name = message.fileName ?: message.text
     if (path == null) {
         Row(
-            Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = !busy) { busy = true; onDownload() }.padding(vertical = 4.dp),
+            Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = !busy && progress == null) { if (message.chunks != -1) busy = true; onDownload() }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                Text(if (busy) "…" else "⬇", fontSize = 20.sp, color = textColor)
+                Text(if (progress != null) "$progress%" else if (busy) "…" else "⬇", fontSize = if (progress != null) 13.sp else 20.sp, color = textColor)
             }
             Column(Modifier.padding(start = 10.dp)) {
                 Text(name, color = textColor, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -609,6 +609,9 @@ fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, ac
                     color = textColor.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                 )
+                if (message.chunks == -1) {
+                    Text(stringResource(R.string.fl_p2p_hint), color = textColor.copy(alpha = 0.6f), fontSize = 11.sp)
+                }
             }
         }
         return

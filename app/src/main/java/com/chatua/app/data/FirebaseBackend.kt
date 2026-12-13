@@ -589,6 +589,7 @@ class FirebaseBackend(
                         fileName = doc.getString("fileName"),
                         fileSize = doc.getLong("fileSize") ?: 0L,
                         chunks = (doc.getLong("chunks") ?: 0L).toInt(),
+                        senderUid = sender,
                         mediaType = mediaType,
                         mediaPath = mediaPath,
                         durationMs = durationMs,
@@ -905,6 +906,47 @@ class FirebaseBackend(
                 post(gen) { dao.deleteMessageByRemoteId(ref.id) }
             }
         }
+        return null
+    }
+
+    /** Большой файл (более 8 МБ): остаётся на телефоне, получатель скачивает его напрямую. */
+    suspend fun sendP2pFile(chat: ChatEntity, type: Int, name: String, size: Long, uri: android.net.Uri): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        val remoteChat = chat.remoteId ?: return null
+        val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
+        val outFile = MediaFiles.target(context, ref.id, type, MediaFiles.extOf(name))
+        try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)!!.use { input -> outFile.outputStream().use { input.copyTo(it) } }
+            }
+        } catch (e: Exception) {
+            outFile.delete()
+            return s(R.string.fl_too_big)
+        }
+        val now = System.currentTimeMillis()
+        val label = fileLabel(type, name)
+        dao.insertMessage(
+            MessageEntity(
+                chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
+                mediaType = type, mediaPath = outFile.absolutePath,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                fileName = name, fileSize = size, chunks = -1,
+            )
+        )
+        dao.updateLast(chat.id, label, now, 0)
+        val gen = generation
+        ref.set(
+            mapOf<String, Any>(
+                "senderId" to me.uid,
+                "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+                "text" to label,
+                "timestamp" to FieldValue.serverTimestamp(),
+                "mediaType" to type,
+                "fileName" to name,
+                "fileSize" to size,
+                "chunks" to -1,
+            )
+        ).addOnFailureListener { post(gen) { dao.deleteMessageByRemoteId(ref.id) } }
         return null
     }
 

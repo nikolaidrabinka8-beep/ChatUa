@@ -363,4 +363,9 @@
     <string name="fl_photo">Photo</string>
     <string name="fl_video">Video</string>
     <string name="fl_file">File</string>
+    <string name="fl_too_big_p2p">File is too big (max 2 GB)</string>
+    <string name="p2p_unavailable">File is unavailable</string>
+    <string name="p2p_offline">Sender is offline. Try again when they are online</string>
+    <string name="p2p_failed">File transfer failed</string>
+    <string name="fl_p2p_hint">The sender must be online</string>
 </resources>

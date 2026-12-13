@@ -163,6 +163,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
 
     var input by rememberSaveable { mutableStateOf(vm.initialDraft()) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
+    val p2pProgress by (context.applicationContext as com.chatua.app.ChatUaApp).container.p2p.progress.collectAsStateWithLifecycle()
     var forwardItems by remember { mutableStateOf<List<MessageEntity>?>(null) }
     var showSchedule by remember { mutableStateOf(false) }
     var showScheduledList by remember { mutableStateOf(false) }
@@ -658,6 +659,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 onForward = { forwardItems = listOf(message) },
                                 myUid = vm.myUid,
                                 onReact = { vm.react(message, it) },
+                                progress = p2pProgress[message.remoteId],
                                 onDownload = { vm.download(message, showError) },
                                 onQuoteClick = {
                                     val target = message.replyToRemoteId
@@ -711,6 +713,7 @@ private fun MessageBubble(
     onForward: () -> Unit,
     myUid: String?,
     onReact: (String?) -> Unit,
+    progress: Int?,
     onDownload: () -> Unit,
     onQuoteClick: () -> Unit,
 ) {
@@ -809,7 +812,7 @@ private fun MessageBubble(
                             } else Text(message.text, fontSize = 16.sp, color = textColor)
                         }
                         MediaType.IMAGE, MediaType.VIDEO_FILE, MediaType.FILE ->
-                            com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, onDownload)
+                            com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, progress, onDownload)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath

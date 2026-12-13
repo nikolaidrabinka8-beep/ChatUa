@@ -21,6 +21,24 @@ object FilePicker {
 
     class Picked(val bytes: ByteArray, val name: String)
 
+    /** Лимит для передачи напрямую между телефонами. */
+    const val MAX_P2P_BYTES = 2_000_000_000L
+
+    /** Имя и размер выбранного файла (размер -1, если неизвестен). */
+    fun info(context: Context, uri: Uri): Pair<String, Long> {
+        var name = "file"
+        var size = -1L
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val s = c.getColumnIndex(OpenableColumns.SIZE)
+                if (n >= 0) name = c.getString(n) ?: name
+                if (s >= 0) size = c.getLong(s)
+            }
+        }
+        return name to size
+    }
+
     /** Возвращает файл или null (слишком большой / не прочитался). */
     suspend fun load(context: Context, uri: Uri, type: Int): Picked? = withContext(Dispatchers.IO) {
         runCatching {

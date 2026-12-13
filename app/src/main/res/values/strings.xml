@@ -367,4 +367,9 @@
     <string name="fl_photo">Фото</string>
     <string name="fl_video">Відео</string>
     <string name="fl_file">Файл</string>
+    <string name="fl_too_big_p2p">Файл завеликий (макс. 2 ГБ)</string>
+    <string name="p2p_unavailable">Файл недоступний</string>
+    <string name="p2p_offline">Відправник не в мережі. Спробуйте, коли він буде онлайн</string>
+    <string name="p2p_failed">Не вдалося передати файл</string>
+    <string name="fl_p2p_hint">Потрібно, щоб відправник був у мережі</string>
 </resources>

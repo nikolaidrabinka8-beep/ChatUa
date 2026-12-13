@@ -86,6 +86,19 @@ service cloud.firestore {
       }
     }
 
+    // Передача больших файлов напрямую между телефонами (WebRTC): сигналы offer/answer и ICE.
+    match /p2p/{pid} {
+      allow create: if request.auth != null && request.resource.data.fromId == request.auth.uid;
+      allow read, update, delete: if request.auth != null
+        && (resource.data.fromId == request.auth.uid || resource.data.toId == request.auth.uid);
+      match /candidates/{cid} {
+        allow read, create: if request.auth != null
+          && (get(/databases/$(database)/documents/p2p/$(pid)).data.fromId == request.auth.uid
+              || get(/databases/$(database)/documents/p2p/$(pid)).data.toId == request.auth.uid);
+        allow delete: if false;
+      }
+    }
+
     match /chats/{chatId} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
 

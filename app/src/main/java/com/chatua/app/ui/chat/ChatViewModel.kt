@@ -36,6 +36,7 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     private val repo = (app as ChatUaApp).container.repository
     private val backend = (app as ChatUaApp).container.backend
     private val prefs = (app as ChatUaApp).container.chatPrefs
+    private val container = (app as ChatUaApp).container
     private val chatId: Long = checkNotNull(savedState.get<Long>("chatId"))
     private var lastTypingSent = 0L
 
@@ -105,6 +106,17 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     fun sendPicked(uri: android.net.Uri, type: Int, onError: (String) -> Unit) {
         val ctx = getApplication<android.app.Application>()
         viewModelScope.launch {
+            if (type != MediaType.IMAGE) {
+                val (name, size) = com.chatua.app.media.FilePicker.info(ctx, uri)
+                if (size > com.chatua.app.media.FilePicker.MAX_FILE_BYTES) {
+                    if (size > com.chatua.app.media.FilePicker.MAX_P2P_BYTES) {
+                        onError(ctx.getString(com.chatua.app.R.string.fl_too_big_p2p))
+                    } else {
+                        repo.sendBigFile(chatId, type, name, size, uri)?.let(onError)
+                    }
+                    return@launch
+                }
+            }
             val picked = com.chatua.app.media.FilePicker.load(ctx, uri, type)
             if (picked == null) {
                 onError(ctx.getString(com.chatua.app.R.string.fl_too_big))
@@ -115,6 +127,10 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     fun download(message: MessageEntity, onError: (String) -> Unit) {
+        if (message.chunks == -1) {
+            container.p2p.request(message)
+            return
+        }
         viewModelScope.launch { repo.downloadFile(chatId, message.id)?.let(onError) }
     }
 

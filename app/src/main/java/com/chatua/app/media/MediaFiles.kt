@@ -10,7 +10,8 @@ object MediaFiles {
     fun extOf(name: String?): String? =
         name?.substringAfterLast('.', "")?.lowercase()?.filter { it.isLetterOrDigit() }?.take(8)?.ifEmpty { null }
 
-    fun store(context: Context, id: String, type: Int, bytes: ByteArray, ext0: String? = null): File {
+    /** Путь, где лежит файл сообщения [id] на устройстве. */
+    fun target(context: Context, id: String, type: Int, ext0: String? = null): File {
         val ext = when (type) {
             MediaType.VIDEO -> "mp4"
             MediaType.GIF -> "gif"
@@ -20,7 +21,11 @@ object MediaFiles {
             else -> "m4a"
         }
         val dir = File(context.filesDir, "media").apply { mkdirs() }
-        val file = File(dir, "$id.$ext")
+        return File(dir, "$id.$ext")
+    }
+
+    fun store(context: Context, id: String, type: Int, bytes: ByteArray, ext0: String? = null): File {
+        val file = target(context, id, type, ext0)
         if (!file.exists() || file.length() != bytes.size.toLong()) file.writeBytes(bytes)
         return file
     }
