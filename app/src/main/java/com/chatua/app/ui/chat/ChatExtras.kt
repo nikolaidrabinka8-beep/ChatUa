@@ -390,3 +390,65 @@ class FormatToolbar : androidx.compose.ui.platform.TextToolbar {
         }
     }
 }
+
+// ---------- Отправка по расписанию ----------
+
+@Composable
+fun ScheduleDialog(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.org_schedule_title)) },
+        text = {
+            Column {
+                androidx.compose.material3.TextButton(onClick = { onPick(System.currentTimeMillis() + 3_600_000L) }) {
+                    Text(stringResource(R.string.org_sched_hour))
+                }
+                androidx.compose.material3.TextButton(onClick = {
+                    val c = java.util.Calendar.getInstance()
+                    c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                    c.set(java.util.Calendar.HOUR_OF_DAY, 9)
+                    c.set(java.util.Calendar.MINUTE, 0)
+                    c.set(java.util.Calendar.SECOND, 0)
+                    onPick(c.timeInMillis)
+                }) { Text(stringResource(R.string.org_sched_tomorrow)) }
+                androidx.compose.material3.TextButton(onClick = {
+                    val now = java.util.Calendar.getInstance()
+                    android.app.DatePickerDialog(context, { _, y, m, d ->
+                        android.app.TimePickerDialog(context, { _, h, min ->
+                            val c = java.util.Calendar.getInstance()
+                            c.set(y, m, d, h, min, 0)
+                            onPick(c.timeInMillis)
+                        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true).show()
+                    }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                }) { Text(stringResource(R.string.org_sched_pick)) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+fun ScheduledListDialog(items: List<com.chatua.app.data.Scheduled>, onCancel: (Long) -> Unit, onDismiss: () -> Unit) {
+    val fmt = remember { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.org_scheduled_title)) },
+        text = {
+            Column {
+                if (items.isEmpty()) Text(stringResource(R.string.org_scheduled_none))
+                items.forEach { item ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fmt.format(java.util.Date(item.at)), fontSize = 12.sp, color = LocalChatColors.current.accentText)
+                            Text(com.chatua.app.text.Markup.strip(item.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        androidx.compose.material3.TextButton(onClick = { onCancel(item.id) }) { Text("✕") }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("OK") } },
+    )
+}

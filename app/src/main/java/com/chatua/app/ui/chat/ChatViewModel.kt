@@ -35,6 +35,7 @@ data class PeerStatus(
 class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val repo = (app as ChatUaApp).container.repository
     private val backend = (app as ChatUaApp).container.backend
+    private val prefs = (app as ChatUaApp).container.chatPrefs
     private val chatId: Long = checkNotNull(savedState.get<Long>("chatId"))
     private var lastTypingSent = 0L
 
@@ -75,6 +76,12 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     fun onClose() = repo.closeChat(chatId)
+
+    fun initialDraft(): String = prefs.draft(chatId)
+    fun saveDraft(text: String) = prefs.setDraft(chatId, text)
+    fun schedule(text: String, at: Long) = prefs.schedule(chatId, text, at)
+    fun cancelScheduled(id: Long) = prefs.cancelScheduled(id)
+    val scheduled = prefs.scheduled.map { list -> list.filter { it.chatId == chatId } }
 
     fun sendSticker(emoji: String) {
         viewModelScope.launch { repo.send(chatId, emoji, null, MediaType.STICKER) }

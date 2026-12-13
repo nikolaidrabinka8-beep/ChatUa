@@ -12,6 +12,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,6 +85,13 @@ fun ChatListScreen(
     val query by vm.query.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
     val colors = LocalChatColors.current
+    val muted by vm.muted.collectAsStateWithLifecycle()
+    val archived by vm.archived.collectAsStateWithLifecycle()
+    val folders by vm.folders.collectAsStateWithLifecycle()
+    val drafts by vm.drafts.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    var folderDialog by remember { mutableStateOf(false) }
+    var folderPickFor by remember { mutableStateOf<ChatEntity?>(null) }
 
     var searching by remember { mutableStateOf(false) }
     var showNewChat by remember { mutableStateOf(false) }
@@ -145,8 +157,18 @@ fun ChatListScreen(
             }
         },
     ) { padding ->
+      Column(Modifier.fillMaxSize().padding(padding)) {
+        FilterRow(
+            filter = filter,
+            folders = folders,
+            archivedCount = archived.size,
+            onSelect = { vm.filter.value = it },
+            onAdd = { folderDialog = true },
+            onDeleteFolder = { vm.deleteFolder(it) },
+        )
+        Box(Modifier.weight(1f)) {
         if (chats.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = when {
                         syncError != null -> syncError.orEmpty()
@@ -161,13 +183,15 @@ fun ChatListScreen(
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomInset + 72.dp),
             ) {
                 items(chats, key = { it.id }) { chat ->
                     Box(Modifier.animateItem()) {
                         ChatRow(
                             chat = chat,
+                            isMuted = chat.id in muted,
+                            draft = drafts[chat.id].orEmpty(),
                             onClick = { onOpenChat(chat.id) },
                             onLongClick = { menuChatId = chat.id },
                         )
@@ -175,6 +199,18 @@ fun ChatListScreen(
                             expanded = menuChatId == chat.id,
                             onDismissRequest = { menuChatId = null },
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (chat.id in muted) R.string.org_unmute else R.string.org_mute)) },
+                                onClick = { vm.toggleMute(chat); menuChatId = null },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (chat.id in archived) R.string.org_unarchive else R.string.org_archive_chat)) },
+                                onClick = { vm.toggleArchive(chat); menuChatId = null },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.org_folder_add)) },
+                                onClick = { folderPickFor = chat; menuChatId = null },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(if (chat.isPinned) R.string.unpin else R.string.pin)) },
                                 onClick = {
@@ -200,6 +236,13 @@ fun ChatListScreen(
                 }
             }
         }
+        }
+      }
+    }
+
+    if (folderDialog) NewFolderDialog(onDismiss = { folderDialog = false }, onCreate = { vm.addFolder(it); folderDialog = false })
+    folderPickFor?.let { target ->
+        FolderPickDialog(chat = target, folders = folders, onToggle = { f, inside -> vm.setInFolder(f, target, inside) }, onDismiss = { folderPickFor = null })
     }
 
     if (showMenu) {
@@ -245,7 +288,7 @@ fun NewChatHost(vm: ChatListViewModel, onClose: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ChatRow(chat: ChatEntity, isMuted: Boolean, draft: String, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = LocalChatColors.current
     Row(
         modifier = Modifier
@@ -266,6 +309,14 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                     fontWeight = if (chat.unread > 0) FontWeight.Bold else FontWeight.SemiBold,
                     fontSize = 16.5.sp,
                 )
+                if (isMuted) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = null,
+                        tint = colors.meta,
+                        modifier = Modifier.padding(horizontal = 4.dp).size(15.dp),
+                    )
+                }
                 Text(
                     text = formatListTime(chat.lastTimestamp),
                     color = if (chat.unread > 0) colors.accentText else colors.meta,
@@ -274,8 +325,16 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
             }
             Spacer(Modifier.padding(top = 2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (draft.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.org_draft) + ": ",
+                        color = Color(0xFFE5484D),
+                        fontSize = 14.sp,
+                    )
+                }
                 Text(
-                    text = com.chatua.app.text.Markup.strip(chat.lastMessage).ifEmpty { stringResource(R.string.no_messages) },
+                    text = if (draft.isNotBlank()) com.chatua.app.text.Markup.strip(draft)
+                    else com.chatua.app.text.Markup.strip(chat.lastMessage).ifEmpty { stringResource(R.string.no_messages) },
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -287,7 +346,7 @@ private fun ChatRow(chat: ChatEntity, onClick: () -> Unit, onLongClick: () -> Un
                         modifier = Modifier
                             .padding(start = 6.dp)
                             .defaultMinSize(minWidth = 22.dp)
-                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.badge, colors.outgoingEnd)), RoundedCornerShape(50))
+                            .background(if (isMuted) androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.meta, colors.meta)) else androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.badge, colors.outgoingEnd)), RoundedCornerShape(50))
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -350,5 +409,98 @@ private fun NewChatDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FilterRow(
+    filter: Long,
+    folders: List<com.chatua.app.data.Folder>,
+    archivedCount: Int,
+    onSelect: (Long) -> Unit,
+    onAdd: () -> Unit,
+    onDeleteFolder: (Long) -> Unit,
+) {
+    val colors = LocalChatColors.current
+    var menuFor by remember { mutableStateOf<Long?>(null) }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        @Composable
+        fun Chip(id: Long, label: String, deletable: Boolean = false) {
+            val sel = filter == id
+            Box {
+                Box(
+                    Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50))
+                        .background(if (sel) colors.accentText.copy(alpha = 0.2f) else colors.card)
+                        .combinedClickable(onClick = { onSelect(id) }, onLongClick = { if (deletable) menuFor = id })
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    Text(label, color = if (sel) colors.accentText else colors.meta, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                DropdownMenu(expanded = menuFor == id, onDismissRequest = { menuFor = null }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.org_folder_delete)) },
+                        onClick = { menuFor = null; onDeleteFolder(id) },
+                    )
+                }
+            }
+        }
+        Chip(0L, stringResource(R.string.org_all))
+        folders.forEach { Chip(it.id, it.name, deletable = true) }
+        if (archivedCount > 0 || filter == -1L) Chip(-1L, stringResource(R.string.org_archive) + if (archivedCount > 0) " $archivedCount" else "")
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(colors.card).clickable(onClick = onAdd).padding(horizontal = 14.dp, vertical = 7.dp),
+        ) { Text("+", color = colors.accentText, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun NewFolderDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.org_folder_new)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(24) },
+                singleLine = true,
+                label = { Text(stringResource(R.string.org_folder_name)) },
+            )
+        },
+        confirmButton = { TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun FolderPickDialog(
+    chat: ChatEntity,
+    folders: List<com.chatua.app.data.Folder>,
+    onToggle: (Long, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.org_folder_add)) },
+        text = {
+            Column {
+                if (folders.isEmpty()) Text(stringResource(R.string.org_folder_none))
+                folders.forEach { f ->
+                    val inside = chat.id in f.chatIds
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onToggle(f.id, !inside) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = inside, onCheckedChange = { onToggle(f.id, it) })
+                        Text(f.name)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
     )
 }

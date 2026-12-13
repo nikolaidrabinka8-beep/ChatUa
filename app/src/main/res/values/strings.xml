@@ -325,4 +325,24 @@
     <string name="fmt_strike">Закреслений</string>
     <string name="fmt_code">Код</string>
     <string name="gif_search">Пошук GIF</string>
+    <string name="org_scheduled_count">Заплановані повідомлення: %d</string>
+    <string name="org_scheduled_ok">Заплановано</string>
+    <string name="org_schedule_title">Запланувати надсилання</string>
+    <string name="org_sched_hour">Через годину</string>
+    <string name="org_sched_tomorrow">Завтра о 9:00</string>
+    <string name="org_sched_pick">Обрати дату й час</string>
+    <string name="org_scheduled_title">Заплановані повідомлення</string>
+    <string name="org_scheduled_none">Немає запланованих</string>
+    <string name="org_all">Усі</string>
+    <string name="org_archive">Архів</string>
+    <string name="org_folder_new">Нова папка</string>
+    <string name="org_folder_name">Назва папки</string>
+    <string name="org_folder_delete">Видалити папку</string>
+    <string name="org_folder_add">У папку…</string>
+    <string name="org_folder_none">Спершу створіть папку кнопкою + над списком чатів</string>
+    <string name="org_mute">Вимкнути звук</string>
+    <string name="org_unmute">Увімкнути звук</string>
+    <string name="org_archive_chat">В архів</string>
+    <string name="org_unarchive">З архіву</string>
+    <string name="org_draft">Чернетка</string>
 </resources>

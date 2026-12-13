@@ -30,12 +30,20 @@ class AppContainer(context: Context) {
         .build()
 
     val settings = SettingsStore(context)
-    val backend = FirebaseBackend(context, database.chatDao(), scope, settings)
+    val chatPrefs = com.chatua.app.data.ChatPrefs(context)
+    val backend = FirebaseBackend(context, database.chatDao(), scope, settings, chatPrefs)
     val updater = com.chatua.app.update.Updater(context, CoroutineScope(SupervisorJob() + Dispatchers.Main))
     val repository = ChatRepository(context, database.chatDao(), scope, backend)
     val calls = com.chatua.app.call.CallManager(context.applicationContext, backend)
 
     init {
         scope.launch { repository.seedIfNeeded(settings) }
+        // Отправка запланированных сообщений: проверяем очередь, пока жив процесс (его держит фоновая служба).
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(5_000)
+                chatPrefs.takeDue(System.currentTimeMillis()).forEach { repository.send(it.chatId, it.text) }
+            }
+        }
     }
 }

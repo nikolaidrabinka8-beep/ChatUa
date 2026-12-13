@@ -55,6 +55,7 @@ class FirebaseBackend(
     private val dao: ChatDao,
     private val scope: CoroutineScope,
     private val settings: SettingsStore,
+    private val chatPrefs: ChatPrefs,
 ) {
     /** Строка в выбранном пользователем языке. */
     private fun s(@androidx.annotation.StringRes id: Int, vararg args: Any): String =
@@ -572,7 +573,7 @@ class FirebaseBackend(
                 if (incoming && fresh && !isChatOpen(chatId)) {
                     runCatching {
                         val chat = dao.getChat(chatId)
-                        chat?.remoteId?.let { remote ->
+                        chat?.takeIf { !chatPrefs.isMuted(it.id) }?.remoteId?.let { remote ->
                             val shown = if (chat.kind == ChatKind.GROUP) "${doc.getString("senderName").orEmpty()}: $text" else text
                             Notifier.showMessage(context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown))
                         }

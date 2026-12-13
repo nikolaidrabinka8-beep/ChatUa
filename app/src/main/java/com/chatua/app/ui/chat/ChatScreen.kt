@@ -161,11 +161,34 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf(vm.initialDraft()) }
+    var showSchedule by remember { mutableStateOf(false) }
+    var showScheduledList by remember { mutableStateOf(false) }
+    val scheduledMsgs by vm.scheduled.collectAsStateWithLifecycle(emptyList())
     var replyTo by remember { mutableStateOf<MessageEntity?>(null) }
     var editing by remember { mutableStateOf<MessageEntity?>(null) }
+    androidx.compose.runtime.LaunchedEffect(input) { if (editing == null) vm.saveDraft(input) }
     var showEmoji by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    if (showSchedule) {
+        com.chatua.app.ui.chat.ScheduleDialog(
+            onDismiss = { showSchedule = false },
+            onPick = { at ->
+                showSchedule = false
+                vm.schedule(input, at)
+                input = ""
+                replyTo = null
+                Toast.makeText(context, R.string.org_scheduled_ok, Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+    if (showScheduledList) {
+        com.chatua.app.ui.chat.ScheduledListDialog(
+            items = scheduledMsgs,
+            onCancel = { vm.cancelScheduled(it) },
+            onDismiss = { showScheduledList = false },
+        )
+    }
 
     // Запись голосовых и кружков.
     var recMode by rememberSaveable { mutableStateOf(MediaType.VOICE) }
@@ -400,7 +423,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                 },
             )
             val pinnedId = current?.pinnedRemoteId
-            if (groupLike && pinnedId != null) {
+            if (pinnedId != null) {
                 Surface(
                     color = colors.inputBar,
                     modifier = Modifier.fillMaxWidth().clickable {
@@ -481,7 +504,19 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             )
                         }
                     }
+                    if (scheduledMsgs.isNotEmpty()) {
+                        Surface(color = colors.inputBar, modifier = Modifier.fillMaxWidth().clickable { showScheduledList = true }) {
+                            Text(
+                                stringResource(R.string.org_scheduled_count, scheduledMsgs.size),
+                                color = colors.accentText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     InputBar(
+                        onSchedule = { if (input.isNotBlank() && editing == null) showSchedule = true },
                         recording = recording,
                         elapsedMs = elapsedMs,
                         cancelHint = cancelHint,
@@ -546,7 +581,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 canEdit = message.mediaType == MediaType.TEXT && ((message.isOutgoing && current?.kind != ChatKind.CHANNEL) ||
                                     (groupLike && current?.can(Rights.EDIT) == true)),
                                 pinState = when {
-                                    !groupLike || current?.can(Rights.PIN) != true || message.remoteId == null -> 0
+                                    message.remoteId == null || (groupLike && current?.can(Rights.PIN) != true) -> 0
                                     current?.pinnedRemoteId == message.remoteId -> 2
                                     else -> 1
                                 },
@@ -843,8 +878,10 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InputBar(
+    onSchedule: () -> Unit,
     recording: Int?,
     elapsedMs: Long,
     cancelHint: Boolean,
@@ -915,7 +952,10 @@ private fun InputBar(
                 }
             }
             if (value.isNotBlank()) {
-                IconButton(onClick = onSend) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).combinedClickable(onClick = onSend, onLongClick = onSchedule),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
                         contentDescription = stringResource(R.string.send),

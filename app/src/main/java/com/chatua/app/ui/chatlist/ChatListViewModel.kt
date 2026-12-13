@@ -24,18 +24,49 @@ class ChatListViewModel(app: Application) : AndroidViewModel(app) {
 
     val query = MutableStateFlow("")
 
-    val chats: StateFlow<List<ChatEntity>> = combine(repo.chats, query) { list, q ->
+    private val prefs = container.chatPrefs
+    val muted = prefs.muted
+    val archived = prefs.archived
+    val folders = prefs.folders
+    val drafts = prefs.drafts
+
+    /** Вкладка списка: 0 — все, -1 — архив, иначе id папки. */
+    val filter = MutableStateFlow(0L)
+
+    val chats: StateFlow<List<ChatEntity>> = combine(
+        combine(repo.chats, query, filter) { a, b, c -> Triple(a, b, c) },
+        prefs.archived,
+        prefs.folders,
+    ) { (list, q, f), arch, folders ->
         val needle = q.trim()
-        if (needle.isEmpty()) list
-        else list.filter {
-            it.title.contains(needle, ignoreCase = true) ||
-                it.lastMessage.contains(needle, ignoreCase = true)
+        if (needle.isNotEmpty()) {
+            list.filter {
+                it.title.contains(needle, ignoreCase = true) ||
+                    it.lastMessage.contains(needle, ignoreCase = true)
+            }
+        } else when (f) {
+            0L -> list.filter { it.id !in arch }
+            -1L -> list.filter { it.id in arch }
+            else -> {
+                val ids = folders.firstOrNull { it.id == f }?.chatIds.orEmpty()
+                list.filter { it.id in ids && it.id !in arch }
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Всего непрочитанных — для значка на вкладке «Чаты». */
-    val totalUnread: StateFlow<Int> = repo.chats.map { list -> list.sumOf { it.unread } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    /** Всего непрочитанных — для значка на вкладке «Чаты» (без тихих и архивных). */
+    val totalUnread: StateFlow<Int> = combine(repo.chats, prefs.muted, prefs.archived) { list, m, a ->
+        list.filter { it.id !in m && it.id !in a }.sumOf { it.unread }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun toggleMute(chat: ChatEntity) = prefs.toggleMute(chat.id)
+    fun toggleArchive(chat: ChatEntity) = prefs.toggleArchive(chat.id)
+    fun addFolder(name: String) = prefs.addFolder(name)
+    fun deleteFolder(id: Long) {
+        if (filter.value == id) filter.value = 0L
+        prefs.deleteFolder(id)
+    }
+    fun setInFolder(folderId: Long, chat: ChatEntity, inside: Boolean) = prefs.setInFolder(folderId, chat.id, inside)
 
     /** Люди, с которыми есть переписка, по алфавиту. */
     val contacts: StateFlow<List<ChatEntity>> = repo.chats
