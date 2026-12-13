@@ -21,7 +21,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -141,7 +143,32 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val crashFile = java.io.File(filesDir, "crash.txt")
+        val lastCrash = runCatching { if (crashFile.exists()) crashFile.readText() else null }.getOrNull()
+        crashFile.delete()
         setContent {
+            var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(lastCrash) }
+            crash?.let { text ->
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { crash = null },
+                    title = { androidx.compose.material3.Text("Останнє падіння") },
+                    text = {
+                        androidx.compose.material3.Text(
+                            text.lines().take(14).joinToString("\n"),
+                            fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            modifier = androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+                            crash = null
+                        }) { androidx.compose.material3.Text("Копіювати") }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { crash = null }) { androidx.compose.material3.Text("OK") } },
+                )
+            }
             val mode by settings.themeMode.collectAsStateWithLifecycle()
             val accent by settings.accent.collectAsStateWithLifecycle()
             val cloudUser by backend.user.collectAsStateWithLifecycle()

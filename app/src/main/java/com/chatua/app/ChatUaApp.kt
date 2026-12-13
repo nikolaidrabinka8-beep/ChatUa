@@ -18,6 +18,14 @@ class ChatUaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Сохраняем причину падения, чтобы показать её при следующем запуске.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                java.io.File(filesDir, "crash.txt").writeText(android.util.Log.getStackTraceString(error).take(6000))
+            }
+            previous?.uncaughtException(thread, error)
+        }
         container = AppContainer(this)
     }
 }
