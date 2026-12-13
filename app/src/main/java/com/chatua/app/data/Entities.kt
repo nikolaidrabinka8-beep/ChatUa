@@ -25,6 +25,8 @@ object MediaType {
     const val IMAGE = 5
     const val VIDEO_FILE = 6
     const val FILE = 7
+    /** Свой стикер-картинка (WebP с прозрачностью). */
+    const val IMAGE_STICKER = 8
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

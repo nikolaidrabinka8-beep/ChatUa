@@ -372,4 +372,12 @@
     <string name="p2p_offline">Відправник не в мережі. Спробуйте, коли він буде онлайн</string>
     <string name="p2p_failed">Не вдалося передати файл</string>
     <string name="fl_p2p_hint">Потрібно, щоб відправник був у мережі</string>
+    <string name="stk_create">Створити</string>
+    <string name="stk_new">Новий стікер</string>
+    <string name="stk_fit">Вписати</string>
+    <string name="stk_crop">Обрізати</string>
+    <string name="stk_remove_bg">Прибрати однотонний фон</string>
+    <string name="stk_add">Додати</string>
+    <string name="stk_saved">Стікер збережено</string>
+    <string name="stk_save_from_chat">Додати в стікери</string>
 </resources>

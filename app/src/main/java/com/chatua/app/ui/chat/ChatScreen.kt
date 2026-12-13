@@ -220,6 +220,22 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     var moreMenu by remember { mutableStateOf(false) }
     var gifs by remember { mutableStateOf(com.chatua.app.media.GifLibrary.list(context)) }
     var showAttach by remember { mutableStateOf(false) }
+    var myStickers by remember { mutableStateOf(com.chatua.app.media.StickerLibrary.list(context)) }
+    var stickerSource by remember { mutableStateOf<android.net.Uri?>(null) }
+    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) stickerSource = uri }
+    stickerSource?.let { src ->
+        com.chatua.app.ui.chat.StickerEditorDialog(
+            uri = src,
+            onDismiss = { stickerSource = null },
+            onSave = { bmp ->
+                stickerSource = null
+                if (com.chatua.app.media.StickerLibrary.save(context, bmp) != null) {
+                    myStickers = com.chatua.app.media.StickerLibrary.list(context)
+                    Toast.makeText(context, R.string.stk_saved, Toast.LENGTH_SHORT).show()
+                } else showError(context.getString(R.string.media_too_big))
+            },
+        )
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.sendPicked(uri, MediaType.IMAGE, showError)
     }
@@ -610,6 +626,14 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             },
                             onAddGif = { gifPicker.launch("image/gif") },
                             onDeleteGif = { f -> f.delete(); gifs = com.chatua.app.media.GifLibrary.list(context) },
+                            myStickers = myStickers,
+                            onMySticker = { f ->
+                                val tmp = java.io.File(context.cacheDir, "stk_${System.currentTimeMillis()}.webp")
+                                f.copyTo(tmp, overwrite = true)
+                                vm.sendMedia(MediaType.IMAGE_STICKER, tmp, 0, showError)
+                            },
+                            onAddMySticker = { stickerPicker.launch("image/*") },
+                            onDeleteMySticker = { f -> f.delete(); myStickers = com.chatua.app.media.StickerLibrary.list(context) },
                         )
                     }
                 }
@@ -660,6 +684,13 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 myUid = vm.myUid,
                                 onReact = { vm.react(message, it) },
                                 progress = p2pProgress[message.remoteId],
+                                onSaveSticker = {
+                                    val bmp = message.mediaPath?.let { com.chatua.app.media.StickerLibrary.loadFile(it) }
+                                    if (bmp != null && com.chatua.app.media.StickerLibrary.save(context, bmp) != null) {
+                                        myStickers = com.chatua.app.media.StickerLibrary.list(context)
+                                        Toast.makeText(context, R.string.stk_saved, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
                                 onDownload = { vm.download(message, showError) },
                                 onQuoteClick = {
                                     val target = message.replyToRemoteId
@@ -714,6 +745,7 @@ private fun MessageBubble(
     myUid: String?,
     onReact: (String?) -> Unit,
     progress: Int?,
+    onSaveSticker: () -> Unit,
     onDownload: () -> Unit,
     onQuoteClick: () -> Unit,
 ) {
@@ -746,10 +778,10 @@ private fun MessageBubble(
             Surface(
                 shape = shape,
                 color = Color.Transparent,
-                shadowElevation = if (message.mediaType == MediaType.STICKER) 0.dp else 1.dp,
+                shadowElevation = if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER) 0.dp else 1.dp,
                 modifier = Modifier
                     .widthIn(max = 300.dp)
-                    .background(if (message.mediaType == MediaType.STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
+                    .background(if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
                     .combinedClickable(onClick = { if (selectionMode) onToggleSelect() }, onLongClick = { if (selectionMode) onToggleSelect() else menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -805,6 +837,7 @@ private fun MessageBubble(
                     }
                     when (message.mediaType) {
                         MediaType.STICKER -> Text(message.text, fontSize = 72.sp)
+                        MediaType.IMAGE_STICKER -> message.mediaPath?.let { com.chatua.app.ui.chat.StickerImage(it) }
                         MediaType.GIF -> {
                             val path = message.mediaPath
                             if (path != null) {
@@ -882,6 +915,12 @@ private fun MessageBubble(
                             )
                         }
                     }
+                }
+                if ((message.mediaType == MediaType.IMAGE || message.mediaType == MediaType.IMAGE_STICKER) && message.mediaPath != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.stk_save_from_chat)) },
+                        onClick = { onSaveSticker(); menu = false },
+                    )
                 }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.ms_forward)) },

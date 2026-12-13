@@ -368,4 +368,12 @@
     <string name="p2p_offline">Sender is offline. Try again when they are online</string>
     <string name="p2p_failed">File transfer failed</string>
     <string name="fl_p2p_hint">The sender must be online</string>
+    <string name="stk_create">Create</string>
+    <string name="stk_new">New sticker</string>
+    <string name="stk_fit">Fit</string>
+    <string name="stk_crop">Crop</string>
+    <string name="stk_remove_bg">Remove plain background</string>
+    <string name="stk_add">Add</string>
+    <string name="stk_saved">Sticker saved</string>
+    <string name="stk_save_from_chat">Add to stickers</string>
 </resources>

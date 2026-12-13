@@ -16,6 +16,7 @@ object MediaFiles {
             MediaType.VIDEO -> "mp4"
             MediaType.GIF -> "gif"
             MediaType.IMAGE -> "jpg"
+            MediaType.IMAGE_STICKER -> "webp"
             MediaType.VIDEO_FILE -> ext0 ?: "mp4"
             MediaType.FILE -> ext0 ?: "bin"
             else -> "m4a"
@@ -34,6 +35,7 @@ object MediaFiles {
 /** Короткая подпись для списка чатов и уведомлений; не зависит от языка. */
 fun mediaLabel(type: Int, durationMs: Long): String {
     if (type == MediaType.GIF) return "GIF"
+    if (type == MediaType.IMAGE_STICKER) return "🖼"
     val total = (durationMs / 1000).toInt()
     val time = "%d:%02d".format(total / 60, total % 60)
     return (if (type == MediaType.VIDEO) "⭕ " else "🎤 ") + time

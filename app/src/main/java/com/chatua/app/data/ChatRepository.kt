@@ -155,7 +155,7 @@ class ChatRepository(
         val origin = m.forwardFrom ?: from
         val path = m.mediaPath
         val isRaw = m.mediaType == MediaType.IMAGE || m.mediaType == MediaType.VIDEO_FILE || m.mediaType == MediaType.FILE
-        val isFile = (isRaw || m.mediaType == MediaType.VOICE || m.mediaType == MediaType.VIDEO || m.mediaType == MediaType.GIF) && path != null
+        val isFile = (isRaw || m.mediaType == MediaType.VOICE || m.mediaType == MediaType.VIDEO || m.mediaType == MediaType.GIF || m.mediaType == MediaType.IMAGE_STICKER) && path != null
         if (chat.remoteId != null) {
             if (isRaw && path != null && java.io.File(path).exists()) backend.sendFile(chat, m.mediaType, java.io.File(path).readBytes(), m.fileName ?: "file", origin)
             else if (isFile && java.io.File(path!!).exists()) backend.sendMedia(chat, m.mediaType, java.io.File(path), m.durationMs, origin)

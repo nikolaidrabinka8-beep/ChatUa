@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.chatua.app.R
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import com.chatua.app.data.can
 import androidx.compose.foundation.verticalScroll
@@ -202,6 +203,17 @@ private fun RemoteThumb(gif: com.chatua.app.media.RemoteGif, onClick: () -> Unit
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MyStickerThumb(file: File, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, file.path) {
+        value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 }) }.getOrNull() }
+    }
+    Box(Modifier.padding(6.dp).size(76.dp).clip(RoundedCornerShape(10.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.size(76.dp)) }
+    }
+}
+
 private val stickerPacks = listOf(
     listOf("😀", "😂", "🥹", "😍", "🥰", "😎", "🤩", "🤔", "😴", "😭", "😡", "🥳", "🤯", "😱", "🤗", "🙄", "😏", "🤪"),
     listOf("🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🦄", "🐢", "🦋"),
@@ -220,6 +232,10 @@ fun ChatMediaPanel(
     onGif: (File) -> Unit,
     onAddGif: () -> Unit,
     onDeleteGif: (File) -> Unit,
+    myStickers: List<File>,
+    onMySticker: (File) -> Unit,
+    onAddMySticker: () -> Unit,
+    onDeleteMySticker: (File) -> Unit,
 ) {
     val colors = LocalChatColors.current
     var tab by remember { mutableIntStateOf(0) }
@@ -258,15 +274,31 @@ fun ChatMediaPanel(
                     }
                     1 -> Column {
                         Row(Modifier.padding(horizontal = 8.dp)) {
-                            stickerPacks.forEachIndexed { i, p ->
+                            (stickerPacks.map { it.first() } + "⭐").forEachIndexed { i, first ->
                                 Box(
                                     Modifier.padding(2.dp).clip(RoundedCornerShape(10.dp))
                                         .background(if (pack == i) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
                                         .clickable { pack = i }.padding(horizontal = 10.dp, vertical = 4.dp),
-                                ) { Text(p.first(), fontSize = 22.sp) }
+                                ) { Text(first, fontSize = 22.sp) }
                             }
                         }
-                        LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
+                        if (pack == stickerPacks.size) {
+                            LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
+                                item {
+                                    Box(
+                                        Modifier.padding(6.dp).size(76.dp).clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onAddMySticker),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(Icons.Filled.Add, contentDescription = null)
+                                            Text(stringResource(R.string.stk_create), fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                                items(myStickers, key = { it.path }) { f -> MyStickerThumb(f, onClick = { onMySticker(f) }, onLongClick = { onDeleteMySticker(f) }) }
+                            }
+                        } else LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
                             items(stickerPacks[pack]) { e ->
                                 Box(Modifier.clickable { onSticker(e) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                     Text(e, fontSize = 44.sp)
@@ -692,4 +724,70 @@ fun AttachDialog(onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit
         confirmButton = {},
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+// ---------- Создание своего стикера ----------
+
+/** Предпросмотр и настройки нового стикера: обрезка/вписывание, удаление однотонного фона. */
+@Composable
+fun StickerEditorDialog(uri: android.net.Uri, onDismiss: () -> Unit, onSave: (android.graphics.Bitmap) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var crop by remember { mutableStateOf(false) }
+    var removeBg by remember { mutableStateOf(false) }
+    var tolerance by remember { mutableStateOf(40f) }
+    val base by produceState<android.graphics.Bitmap?>(null, uri, crop) {
+        value = withContext(Dispatchers.IO) { runCatching { com.chatua.app.media.StickerLibrary.load(context, uri, crop) }.getOrNull() }
+    }
+    val result by produceState<android.graphics.Bitmap?>(null, base, removeBg, tolerance) {
+        val b = base
+        value = if (b == null) null else if (!removeBg) b else {
+            kotlinx.coroutines.delay(120)
+            withContext(Dispatchers.Default) { com.chatua.app.media.StickerLibrary.removeBackground(b, tolerance.toInt()) }
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.stk_new)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(220.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    result?.let { Image(it.asImageBitmap(), null, modifier = Modifier.size(220.dp)) }
+                }
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.FilterChip(
+                        selected = !crop, onClick = { crop = false }, label = { Text(stringResource(R.string.stk_fit)) },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.FilterChip(
+                        selected = crop, onClick = { crop = true }, label = { Text(stringResource(R.string.stk_crop)) },
+                    )
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = removeBg, onCheckedChange = { removeBg = it })
+                    Text(stringResource(R.string.stk_remove_bg), modifier = Modifier.padding(start = 10.dp), fontSize = 14.sp)
+                }
+                if (removeBg) {
+                    androidx.compose.material3.Slider(value = tolerance, onValueChange = { tolerance = it }, valueRange = 5f..120f)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { result?.let(onSave) }, enabled = result != null) {
+                Text(stringResource(R.string.stk_add))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Картинка-стикер в сообщении (без пузыря). */
+@Composable
+fun StickerImage(path: String) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, path) {
+        value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+    }
+    bmp?.let { Image(it.asImageBitmap(), null, modifier = Modifier.size(160.dp)) }
 }
