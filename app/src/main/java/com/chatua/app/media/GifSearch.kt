@@ -38,7 +38,7 @@ object GifSearch {
                     val thumb = images.optJSONObject("fixed_width_small_still")?.optString("url").orEmpty().ifEmpty { pick }
                     add(RemoteGif(g.optString("id"), thumb, pick))
                 }
-            }
+            }.distinctBy { it.id }
         }.getOrDefault(emptyList())
     }
 
