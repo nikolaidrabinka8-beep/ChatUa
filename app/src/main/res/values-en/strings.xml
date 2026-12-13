@@ -376,4 +376,6 @@
     <string name="stk_add">Add</string>
     <string name="stk_saved">Sticker saved</string>
     <string name="stk_save_from_chat">Add to stickers</string>
+    <string name="stk_search">Search stickers</string>
+    <string name="stk_no_key">Search unavailable</string>
 </resources>

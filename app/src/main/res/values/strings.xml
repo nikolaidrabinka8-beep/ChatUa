@@ -380,4 +380,6 @@
     <string name="stk_add">Додати</string>
     <string name="stk_saved">Стікер збережено</string>
     <string name="stk_save_from_chat">Додати в стікери</string>
+    <string name="stk_search">Пошук стікерів</string>
+    <string name="stk_no_key">Пошук недоступний</string>
 </resources>

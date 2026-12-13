@@ -14,7 +14,7 @@ object MediaFiles {
     fun target(context: Context, id: String, type: Int, ext0: String? = null): File {
         val ext = when (type) {
             MediaType.VIDEO -> "mp4"
-            MediaType.GIF -> "gif"
+            MediaType.GIF, MediaType.GIF_STICKER -> "gif"
             MediaType.IMAGE -> "jpg"
             MediaType.IMAGE_STICKER -> "webp"
             MediaType.VIDEO_FILE -> ext0 ?: "mp4"
@@ -35,7 +35,7 @@ object MediaFiles {
 /** Короткая подпись для списка чатов и уведомлений; не зависит от языка. */
 fun mediaLabel(type: Int, durationMs: Long): String {
     if (type == MediaType.GIF) return "GIF"
-    if (type == MediaType.IMAGE_STICKER) return "🖼"
+    if (type == MediaType.IMAGE_STICKER || type == MediaType.GIF_STICKER) return "🖼"
     val total = (durationMs / 1000).toInt()
     val time = "%d:%02d".format(total / 60, total % 60)
     return (if (type == MediaType.VIDEO) "⭕ " else "🎤 ") + time

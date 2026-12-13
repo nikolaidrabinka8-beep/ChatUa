@@ -235,15 +235,24 @@ fun ChatMediaPanel(
     myStickers: List<File>,
     onMySticker: (File) -> Unit,
     onAddMySticker: () -> Unit,
+    onRemoteSticker: (File) -> Unit,
     onDeleteMySticker: (File) -> Unit,
 ) {
     val colors = LocalChatColors.current
     var tab by remember { mutableIntStateOf(0) }
     var pack by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var stickerQuery by remember { mutableStateOf("") }
+    var remoteStickers by remember { mutableStateOf<List<com.chatua.app.media.RemoteGif>>(emptyList()) }
     var remote by remember { mutableStateOf<List<com.chatua.app.media.RemoteGif>>(emptyList()) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(tab, pack, stickerQuery) {
+        if (tab == 1 && pack == stickerPacks.size + 1 && com.chatua.app.media.GifSearch.enabled) {
+            if (stickerQuery.isNotEmpty()) kotlinx.coroutines.delay(450)
+            remoteStickers = com.chatua.app.media.GifSearch.search(stickerQuery, stickers = true)
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(tab, query) {
         if (tab == 2 && com.chatua.app.media.GifSearch.enabled) {
             if (query.isNotEmpty()) kotlinx.coroutines.delay(450)
@@ -274,7 +283,7 @@ fun ChatMediaPanel(
                     }
                     1 -> Column {
                         Row(Modifier.padding(horizontal = 8.dp)) {
-                            (stickerPacks.map { it.first() } + "⭐").forEachIndexed { i, first ->
+                            (stickerPacks.map { it.first() } + "⭐" + "🔍").forEachIndexed { i, first ->
                                 Box(
                                     Modifier.padding(2.dp).clip(RoundedCornerShape(10.dp))
                                         .background(if (pack == i) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
@@ -282,7 +291,30 @@ fun ChatMediaPanel(
                                 ) { Text(first, fontSize = 22.sp) }
                             }
                         }
-                        if (pack == stickerPacks.size) {
+                        if (pack == stickerPacks.size + 1) {
+                            if (com.chatua.app.media.GifSearch.enabled) {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = stickerQuery,
+                                    onValueChange = { stickerQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text(stringResource(R.string.stk_search)) },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                LazyVerticalGrid(columns = GridCells.Adaptive(96.dp), modifier = Modifier.fillMaxWidth()) {
+                                    items(remoteStickers, key = { "s" + it.id }) { r ->
+                                        RemoteThumb(r) {
+                                            scope.launch {
+                                                val file = com.chatua.app.media.GifSearch.download(context, r)
+                                                if (file != null) { onRemoteSticker(file); file.delete() }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(stringResource(R.string.stk_no_key), modifier = Modifier.padding(16.dp))
+                            }
+                        } else if (pack == stickerPacks.size) {
                             LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
                                 item {
                                     Box(

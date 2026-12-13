@@ -20,10 +20,10 @@ object GifSearch {
     val enabled: Boolean get() = BuildConfig.GIPHY_KEY.isNotBlank()
     private val thumbs = HashMap<String, Bitmap>()
 
-    suspend fun search(query: String): List<RemoteGif> = withContext(Dispatchers.IO) {
+    suspend fun search(query: String, stickers: Boolean = false): List<RemoteGif> = withContext(Dispatchers.IO) {
         runCatching {
             val q = query.trim()
-            val base = "https://api.giphy.com/v1/gifs/" + (if (q.isEmpty()) "trending?" else "search?q=${URLEncoder.encode(q, "UTF-8")}&")
+            val base = "https://api.giphy.com/v1/" + (if (stickers) "stickers/" else "gifs/") + (if (q.isEmpty()) "trending?" else "search?q=${URLEncoder.encode(q, "UTF-8")}&")
             val json = JSONObject(readText(base + "api_key=${BuildConfig.GIPHY_KEY}&limit=30&rating=pg-13"))
             val data = json.getJSONArray("data")
             buildList {

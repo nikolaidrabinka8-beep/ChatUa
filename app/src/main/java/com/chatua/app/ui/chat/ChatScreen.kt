@@ -632,6 +632,11 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                 f.copyTo(tmp, overwrite = true)
                                 vm.sendMedia(MediaType.IMAGE_STICKER, tmp, 0, showError)
                             },
+                            onRemoteSticker = { f ->
+                                val tmp = java.io.File(context.cacheDir, "rstk_${System.currentTimeMillis()}.gif")
+                                f.copyTo(tmp, overwrite = true)
+                                vm.sendMedia(MediaType.GIF_STICKER, tmp, 0, showError)
+                            },
                             onAddMySticker = { stickerPicker.launch("image/*") },
                             onDeleteMySticker = { f -> f.delete(); myStickers = com.chatua.app.media.StickerLibrary.list(context) },
                         )
@@ -778,10 +783,10 @@ private fun MessageBubble(
             Surface(
                 shape = shape,
                 color = Color.Transparent,
-                shadowElevation = if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER) 0.dp else 1.dp,
+                shadowElevation = if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER || message.mediaType == MediaType.GIF_STICKER) 0.dp else 1.dp,
                 modifier = Modifier
                     .widthIn(max = 300.dp)
-                    .background(if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
+                    .background(if (message.mediaType == MediaType.STICKER || message.mediaType == MediaType.IMAGE_STICKER || message.mediaType == MediaType.GIF_STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
                     .combinedClickable(onClick = { if (selectionMode) onToggleSelect() }, onLongClick = { if (selectionMode) onToggleSelect() else menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -837,6 +842,7 @@ private fun MessageBubble(
                     }
                     when (message.mediaType) {
                         MediaType.STICKER -> Text(message.text, fontSize = 72.sp)
+                        MediaType.GIF_STICKER -> message.mediaPath?.let { com.chatua.app.ui.chat.GifView(it, Modifier.size(160.dp)) }
                         MediaType.IMAGE_STICKER -> message.mediaPath?.let { com.chatua.app.ui.chat.StickerImage(it) }
                         MediaType.GIF -> {
                             val path = message.mediaPath
