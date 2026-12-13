@@ -57,6 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.chatua.app.R
+import com.chatua.app.ui.displayTitle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Close
 import com.chatua.app.data.LinkPreview
 import com.chatua.app.data.LinkPreviews
 import com.chatua.app.ui.theme.LocalChatColors
@@ -451,4 +456,111 @@ fun ScheduledListDialog(items: List<com.chatua.app.data.Scheduled>, onCancel: (L
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("OK") } },
     )
+}
+
+// ---------- Выбор сообщений, пересылка, реакции ----------
+
+val quickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥")
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SelectionBar(
+    count: Int,
+    canDelete: Boolean,
+    onClose: () -> Unit,
+    onForward: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = LocalChatColors.current
+    androidx.compose.material3.TopAppBar(
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.appBar,
+            titleContentColor = colors.onAppBar,
+            navigationIconContentColor = colors.onAppBar,
+            actionIconContentColor = colors.onAppBar,
+        ),
+        navigationIcon = {
+            androidx.compose.material3.IconButton(onClick = onClose) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = null)
+            }
+        },
+        title = { Text(stringResource(R.string.ms_selected, count), fontSize = 18.sp) },
+        actions = {
+            androidx.compose.material3.IconButton(onClick = onForward) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = stringResource(R.string.ms_forward))
+            }
+            androidx.compose.material3.IconButton(onClick = onCopy) {
+                Icon(androidx.compose.material.icons.Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.menu_copy))
+            }
+            if (canDelete) {
+                androidx.compose.material3.IconButton(onClick = onDelete) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Delete, contentDescription = stringResource(R.string.menu_delete))
+                }
+            }
+        },
+    )
+}
+
+/** Выбор чатов, куда переслать сообщения. */
+@Composable
+fun ForwardDialog(
+    chats: List<com.chatua.app.data.ChatEntity>,
+    onDismiss: () -> Unit,
+    onSend: (List<Long>) -> Unit,
+) {
+    var picked by remember { mutableStateOf(setOf<Long>()) }
+    val targets = remember(chats) {
+        chats.filter {
+            it.kind != com.chatua.app.data.ChatKind.CHANNEL &&
+                !(it.kind == com.chatua.app.data.ChatKind.BROADCAST && !it.can(com.chatua.app.data.Rights.POST))
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ms_forward)) },
+        text = {
+            Column(Modifier.height(320.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                targets.forEach { c ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { picked = if (c.id in picked) picked - c.id else picked + c.id },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = c.id in picked, onCheckedChange = { picked = if (it) picked + c.id else picked - c.id })
+                        Text(c.displayTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSend(picked.toList()) }, enabled = picked.isNotEmpty()) {
+                Text(stringResource(R.string.send))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Строка реакций под сообщением: «👍 2». Своя реакция подсвечена. */
+@Composable
+fun ReactionChips(reactions: Map<String, String>, myUid: String?, textColor: Color, onReact: (String?) -> Unit) {
+    if (reactions.isEmpty()) return
+    val mine = reactions[myUid]
+    Row(Modifier.padding(top = 4.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+        reactions.values.groupingBy { it }.eachCount().forEach { (emoji, count) ->
+            val isMine = emoji == mine
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = textColor.copy(alpha = if (isMine) 0.32f else 0.12f),
+                modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(50)).clickable { onReact(if (isMine) null else emoji) },
+            ) {
+                Text(
+                    if (count > 1) "$emoji $count" else emoji,
+                    fontSize = 14.sp,
+                    color = textColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
 }

@@ -87,7 +87,22 @@ data class MessageEntity(
     val durationMs: Long = 0,
     /** В группах: имя автора сообщения. */
     val senderName: String? = null,
+    /** Реакции: JSON {uid: эмодзи}. */
+    val reactions: String = "",
+    /** Кому принадлежало сообщение до пересылки. */
+    val forwardFrom: String? = null,
 )
+
+/** Реакции на сообщение: хранятся как JSON-объект uid → эмодзи. */
+object Reactions {
+    fun parse(json: String): Map<String, String> = runCatching {
+        val o = org.json.JSONObject(json)
+        o.keys().asSequence().associateWith { o.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    fun encode(map: Map<String, String>): String =
+        if (map.isEmpty()) "" else org.json.JSONObject(map).toString()
+}
 
 /** Права администратора (битовая маска; у владельца ещё и бит OWNER). */
 object Rights {

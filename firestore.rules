@@ -126,6 +126,11 @@ service cloud.firestore {
               || right(get(/databases/$(database)/documents/chats/$(chatId)).data, 'edit'))
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.timestamp == resource.data.timestamp;
+        // Реакции: любой участник чата меняет только свою запись в reactions.
+        allow update: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]);
         // Удалить своё; чужое — админ с правом «удалять сообщения».
         allow delete: if request.auth != null
           && (resource.data.senderId == request.auth.uid

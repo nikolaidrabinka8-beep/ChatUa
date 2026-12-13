@@ -162,6 +162,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val scope = rememberCoroutineScope()
 
     var input by rememberSaveable { mutableStateOf(vm.initialDraft()) }
+    var selected by remember { mutableStateOf(setOf<Long>()) }
+    var forwardItems by remember { mutableStateOf<List<MessageEntity>?>(null) }
     var showSchedule by remember { mutableStateOf(false) }
     var showScheduledList by remember { mutableStateOf(false) }
     val scheduledMsgs by vm.scheduled.collectAsStateWithLifecycle(emptyList())
@@ -170,6 +172,20 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     androidx.compose.runtime.LaunchedEffect(input) { if (editing == null) vm.saveDraft(input) }
     var showEmoji by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    forwardItems?.let { items ->
+        val all by vm.allChats.collectAsStateWithLifecycle(emptyList())
+        com.chatua.app.ui.chat.ForwardDialog(
+            chats = all,
+            onDismiss = { forwardItems = null },
+            onSend = { targets ->
+                vm.forward(items, targets)
+                forwardItems = null
+                selected = emptySet()
+                Toast.makeText(context, R.string.ms_forwarded, Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+    androidx.activity.compose.BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
     if (showSchedule) {
         com.chatua.app.ui.chat.ScheduleDialog(
             onDismiss = { showSchedule = false },
@@ -197,6 +213,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     var videoStop by remember { mutableStateOf(0) }
     var elapsedMs by remember { mutableStateOf(0L) }
     val voiceRecorder = remember { VoiceRecorder(context) }
+    val clipboardManager = LocalClipboardManager.current
     val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     var moreMenu by remember { mutableStateOf(false) }
@@ -345,6 +362,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
         modifier = Modifier.imePadding(),
         topBar = {
           Column {
+            Box {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.appBar,
@@ -422,6 +440,21 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                     }
                 },
             )
+            if (selected.isNotEmpty()) {
+                val chosen = rows.filterIsInstance<ChatRow.Msg>().map { it.message }.filter { it.id in selected }
+                com.chatua.app.ui.chat.SelectionBar(
+                    count = selected.size,
+                    canDelete = chosen.all { m -> m.isOutgoing || m.remoteId == null || (groupLike && current?.can(Rights.DELETE) == true) },
+                    onClose = { selected = emptySet() },
+                    onForward = { forwardItems = chosen },
+                    onCopy = {
+                        clipboardManager.setText(AnnotatedString(chosen.sortedBy { it.timestamp }.joinToString("\n") { it.text }))
+                        selected = emptySet()
+                    },
+                    onDelete = { chosen.forEach { vm.delete(it) }; selected = emptySet() },
+                )
+            }
+            }
             val pinnedId = current?.pinnedRemoteId
             if (pinnedId != null) {
                 Surface(
@@ -601,6 +634,12 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                     input = message.text
                                 },
                                 onDelete = { vm.delete(message) },
+                                selected = message.id in selected,
+                                selectionMode = selected.isNotEmpty(),
+                                onToggleSelect = { selected = if (message.id in selected) selected - message.id else selected + message.id },
+                                onForward = { forwardItems = listOf(message) },
+                                myUid = vm.myUid,
+                                onReact = { vm.react(message, it) },
                                 onQuoteClick = {
                                     val target = message.replyToRemoteId
                                     val index = rows.indexOfFirst {
@@ -647,6 +686,12 @@ private fun MessageBubble(
     onReply: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onToggleSelect: () -> Unit,
+    onForward: () -> Unit,
+    myUid: String?,
+    onReact: (String?) -> Unit,
     onQuoteClick: () -> Unit,
 ) {
     val colors = LocalChatColors.current
@@ -662,6 +707,7 @@ private fun MessageBubble(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(if (selected) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start,
     ) {
@@ -681,7 +727,7 @@ private fun MessageBubble(
                 modifier = Modifier
                     .widthIn(max = 300.dp)
                     .background(if (message.mediaType == MediaType.STICKER) SolidColor(Color.Transparent) else bubbleBrush, shape)
-                    .combinedClickable(onClick = {}, onLongClick = { menu = true }),
+                    .combinedClickable(onClick = { if (selectionMode) onToggleSelect() }, onLongClick = { if (selectionMode) onToggleSelect() else menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     if (showSender && !message.isOutgoing && !message.senderName.isNullOrBlank()) {
@@ -690,6 +736,15 @@ private fun MessageBubble(
                             color = colors.accentText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                    if (message.forwardFrom != null) {
+                        Text(
+                            stringResource(R.string.ms_fwd_from, message.forwardFrom.orEmpty()),
+                            color = quoteColor,
+                            fontSize = 12.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             maxLines = 1,
                         )
                     }
@@ -758,6 +813,12 @@ private fun MessageBubble(
                             }
                         }
                     }
+                    com.chatua.app.ui.chat.ReactionChips(
+                        reactions = com.chatua.app.data.Reactions.parse(message.reactions),
+                        myUid = myUid,
+                        textColor = textColor,
+                        onReact = onReact,
+                    )
                     Row(
                         modifier = Modifier.align(Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
@@ -781,6 +842,30 @@ private fun MessageBubble(
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (message.remoteId != null) {
+                    val mine = com.chatua.app.data.Reactions.parse(message.reactions)[myUid]
+                    Row(Modifier.padding(horizontal = 8.dp)) {
+                        com.chatua.app.ui.chat.quickReactions.forEach { e ->
+                            Text(
+                                e,
+                                fontSize = 24.sp,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (e == mine) colors.accentText.copy(alpha = 0.25f) else Color.Transparent)
+                                    .clickable { onReact(if (e == mine) null else e); menu = false }
+                                    .padding(6.dp),
+                            )
+                        }
+                    }
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ms_forward)) },
+                    onClick = { onForward(); menu = false },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ms_select)) },
+                    onClick = { onToggleSelect(); menu = false },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.menu_reply)) },
                     onClick = {

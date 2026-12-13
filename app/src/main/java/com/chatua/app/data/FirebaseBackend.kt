@@ -522,6 +522,24 @@ class FirebaseBackend(
         const val MAX_MEDIA_BYTES = 900_000
     }
 
+    private fun readReactions(doc: DocumentSnapshot): String {
+        val map = (doc.get("reactions") as? Map<*, *>).orEmpty()
+        return Reactions.encode(map.entries.mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }.toMap())
+    }
+
+    /** Ставит или снимает (emoji == null) мою реакцию на сообщение. */
+    suspend fun setReaction(chat: ChatEntity, message: MessageEntity, emoji: String?) {
+        val me = _user.value ?: return
+        val chatRemote = chat.remoteId ?: return
+        val messageRemote = message.remoteId ?: return
+        val map = Reactions.parse(message.reactions).toMutableMap()
+        if (emoji == null) map.remove(me.uid) else map[me.uid] = emoji
+        dao.updateMessage(message.copy(reactions = Reactions.encode(map)))
+        requireDb().collection("chats").document(chatRemote)
+            .collection("messages").document(messageRemote)
+            .update(FieldPath.of("reactions", me.uid), emoji ?: FieldValue.delete())
+    }
+
     private suspend fun handleMessages(uid: String, chatId: Long, snapshot: QuerySnapshot) {
         val previousLast = dao.lastMessage(chatId)?.timestamp
         val filterChat = dao.getChat(chatId)
@@ -563,6 +581,8 @@ class FirebaseBackend(
                         replyToRemoteId = doc.getString("replyToId"),
                         replyAuthor = doc.getString("replyAuthor"),
                         replyText = doc.getString("replyText"),
+                        reactions = readReactions(doc),
+                        forwardFrom = doc.getString("forwardFrom"),
                         mediaType = mediaType,
                         mediaPath = mediaPath,
                         durationMs = durationMs,
@@ -580,7 +600,7 @@ class FirebaseBackend(
                     }
                 }
             } else {
-                val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath)
+                val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath, reactions = readReactions(doc))
                 if (updated != existing) dao.updateMessage(updated)
             }
         }
@@ -646,7 +666,10 @@ class FirebaseBackend(
     }
 
     /** Сообщение сразу появляется в Room, а в Firestore уходит в фоне (работает и офлайн). */
-    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT) {
+    val myUid: String? get() = _user.value?.uid
+    val myName: String get() = _user.value?.name.orEmpty()
+
+    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT, forwardFrom: String? = null) {
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
@@ -667,6 +690,7 @@ class FirebaseBackend(
                 replyText = replyText,
                 mediaType = mediaType,
                 senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                forwardFrom = forwardFrom,
             )
         )
         dao.updateLast(chat.id, text, now, 0)
@@ -678,6 +702,7 @@ class FirebaseBackend(
         )
         if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
         if (mediaType != MediaType.TEXT) data["mediaType"] = mediaType
+        if (forwardFrom != null) data["forwardFrom"] = forwardFrom
         if (reply?.remoteId != null) {
             data["replyToId"] = reply.remoteId
             data["replyAuthor"] = replyAuthor.orEmpty()
@@ -694,7 +719,7 @@ class FirebaseBackend(
      * короткая запись (до ~0,9 МБ) хранится прямо в документе сообщения.
      * Возвращает текст ошибки или null.
      */
-    suspend fun sendMedia(chat: ChatEntity, type: Int, source: java.io.File, durationMs: Long): String? {
+    suspend fun sendMedia(chat: ChatEntity, type: Int, source: java.io.File, durationMs: Long, forwardFrom: String? = null): String? {
         val me = _user.value ?: return s(R.string.err_sign_in_first)
         val remoteChat = chat.remoteId ?: return null
         val bytes = source.readBytes()
@@ -709,13 +734,14 @@ class FirebaseBackend(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
                 senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                forwardFrom = forwardFrom,
             )
         )
         dao.updateLast(chat.id, label, now, 0)
 
         val gen = generation
         ref.set(
-            mapOf(
+            mapOf<String, Any>(
                 "senderId" to me.uid,
                 "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
                 "text" to label,
@@ -723,7 +749,7 @@ class FirebaseBackend(
                 "mediaType" to type,
                 "durationMs" to durationMs,
                 "data" to com.google.firebase.firestore.Blob.fromBytes(bytes),
-            )
+            ) + (if (forwardFrom != null) mapOf("forwardFrom" to forwardFrom) else emptyMap())
         ).addOnFailureListener { post(gen) { dao.deleteMessageByRemoteId(ref.id) } }
         return null
     }

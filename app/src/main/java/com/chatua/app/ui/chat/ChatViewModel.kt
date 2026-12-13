@@ -77,6 +77,25 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     fun onClose() = repo.closeChat(chatId)
 
+    val myUid: String? get() = backend.myUid
+    val allChats = repo.chats
+
+    fun react(message: MessageEntity, emoji: String?) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.setReaction(c, message, emoji) }
+    }
+
+    fun forward(messages: List<MessageEntity>, targets: List<Long>) {
+        val title = chat.value?.title.orEmpty()
+        val me = backend.myName
+        viewModelScope.launch {
+            for (t in targets) for (m in messages.sortedBy { it.timestamp }) {
+                val from = if (m.isOutgoing) me else (m.senderName ?: title)
+                repo.forward(t, m, from)
+            }
+        }
+    }
+
     fun initialDraft(): String = prefs.draft(chatId)
     fun saveDraft(text: String) = prefs.setDraft(chatId, text)
     fun schedule(text: String, at: Long) = prefs.schedule(chatId, text, at)

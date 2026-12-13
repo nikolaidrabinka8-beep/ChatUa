@@ -118,6 +118,22 @@ class ChatRepository(
         }
     }
 
+    /** Пересылает сообщение в чат [targetId]; [from] — имя того, кто его написал. */
+    suspend fun forward(targetId: Long, m: MessageEntity, from: String) {
+        val chat = dao.getChat(targetId) ?: return
+        if (chat.kind == ChatKind.CHANNEL) return
+        if (chat.kind == ChatKind.BROADCAST && !chat.can(Rights.POST)) return
+        val origin = m.forwardFrom ?: from
+        val path = m.mediaPath
+        val isFile = (m.mediaType == MediaType.VOICE || m.mediaType == MediaType.VIDEO || m.mediaType == MediaType.GIF) && path != null
+        if (chat.remoteId != null) {
+            if (isFile && java.io.File(path!!).exists()) backend.sendMedia(chat, m.mediaType, java.io.File(path), m.durationMs, origin)
+            else if (!isFile) backend.sendMessage(chat, m.text, null, m.mediaType, origin)
+        } else if (!isFile) {
+            send(targetId, m.text, null, m.mediaType)
+        }
+    }
+
     suspend fun editMessage(chatId: Long, messageId: Long, text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
