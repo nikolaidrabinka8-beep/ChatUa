@@ -290,16 +290,7 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: Settings
             },
         )
     }
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text("ChatUa") },
-            text = {
-                Text(stringResource(if (cloudUser != null) R.string.about_text_cloud else R.string.about_text_demo))
-            },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text(stringResource(R.string.close)) } },
-        )
-    }
+    if (showAbout) com.chatua.app.ui.settings.AboutScreen(onDismiss = { showAbout = false })
 }
 
 @Composable

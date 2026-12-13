@@ -341,4 +341,13 @@
     <string name="org_archive_chat">Archive</string>
     <string name="org_unarchive">Unarchive</string>
     <string name="org_draft">Draft</string>
+    <string name="ab_tab_info">About</string>
+    <string name="ab_tab_features">Features</string>
+    <string name="ab_tab_news">What\'s new</string>
+    <string name="ab_tab_privacy">Privacy</string>
+    <string name="ab_build">Build %1$s</string>
+    <string name="ab_info_body">ChatUa is a Ukrainian Telegram-style messenger: fast chats, groups, channels, calls and voice messages.\n\n# Who it\'s for\nFor anyone who wants a simple, fast and good-looking messenger with its own character.\n\n# How it works\nMessages sync through the cloud; offline the app keeps working and sends everything when the connection returns.\n\n# Updates\nThe app checks for new versions itself and offers to update in Settings.</string>
+    <string name="ab_features_body"># Chats\n• Private chats, groups and channels with roles and permissions\n• Find people by @username\n• Pinned messages, editing, replies\n• Mute, archive and folders\n• Drafts and scheduled sending\n• Auto-delete timer\n\n# Messages\n• Text: bold, italic, strikethrough, code\n• Link previews\n• Voice messages and video circles\n• Stickers and GIFs with search\n\n# Calls\n• Audio calls, camera and screen sharing\n• Call log with duration\n\n# Management\n• Invite links and public group @names\n• Block list\n• Profile and group photos\n• Themes, accent colors, Ukrainian and English</string>
+    <string name="ab_news_body"># Chat organization\n• Mute, archive, folders\n• Pinned messages in private chats\n• Drafts and scheduled sending\n\n# Design\n• Eight accent colors, smooth transitions and animations\n• Refreshed chat list and bubbles\n\n# Text and media\n• Text formatting from the selection menu\n• Link previews, stickers, GIFs with search\n\n# Earlier\n• Calls with camera and screen sharing\n• Block list and auto-delete\n• Pins and invite links</string>
+    <string name="ab_privacy_body"># What others see\nIn privacy settings you can hide online status, typing and read receipts.\n\n# Only on your device\nMute, archive, folders, drafts and scheduled messages are stored on this phone only.\n\n# Links and GIFs\nLink previews are loaded from your phone, so the site sees your IP address. You can turn them off in Settings. GIF search uses Giphy.\n\n# Blocking\nYou can view and unblock blocked users in Settings.</string>
 </resources>
