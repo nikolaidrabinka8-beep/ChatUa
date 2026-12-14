@@ -331,7 +331,7 @@ fun ChatMediaPanel(
                                 items(myStickers, key = { it.path }) { f -> MyStickerThumb(f, onClick = { onMySticker(f) }, onLongClick = { onDeleteMySticker(f) }) }
                             }
                         } else LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
-                            items(stickerPacks[pack]) { e ->
+                            items(stickerPacks.getOrElse(pack) { emptyList() }) { e ->
                                 Box(Modifier.clickable { onSticker(e) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                     Text(e, fontSize = 44.sp)
                                 }
