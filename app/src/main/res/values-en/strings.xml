@@ -378,4 +378,12 @@
     <string name="stk_save_from_chat">Add to stickers</string>
     <string name="stk_search">Search stickers</string>
     <string name="stk_no_key">Search unavailable</string>
+    <string name="stk_zoom">Zoom</string>
+    <string name="stk_move_x">Move horizontally</string>
+    <string name="stk_move_y">Move vertically</string>
+    <string name="stk_shape">Shape</string>
+    <string name="stk_outline">Outline</string>
+    <string name="stk_text">Caption</string>
+    <string name="stk_text_hint">Text on the sticker</string>
+    <string name="stk_text_size">Text size</string>
 </resources>

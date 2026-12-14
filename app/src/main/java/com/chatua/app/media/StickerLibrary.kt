@@ -22,6 +22,121 @@ object StickerLibrary {
     fun list(context: Context): List<File> =
         dir(context).listFiles { f -> f.extension == "webp" }?.sortedByDescending { it.name } ?: emptyList()
 
+    /** Настройки редактора стикера. */
+    data class Params(
+        val crop: Boolean = false,
+        val zoom: Float = 1f,
+        val offsetX: Float = 0f,
+        val offsetY: Float = 0f,
+        val rotation: Int = 0,
+        val flip: Boolean = false,
+        val removeBg: Boolean = false,
+        val tolerance: Int = 40,
+        /** 0 — квадрат, 1 — скруглённый, 2 — круг. */
+        val shape: Int = 0,
+        val outline: Int = 0,
+        val outlineColor: Int = Color.WHITE,
+        val text: String = "",
+        val textColor: Int = Color.WHITE,
+        /** 0 — сверху, 1 — по центру, 2 — снизу. */
+        val textPos: Int = 2,
+        val textSize: Float = 0.12f,
+    )
+
+    /** Читает картинку для редактора (до ~1024 px по меньшей стороне). */
+    fun decode(context: Context, uri: Uri): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / sample > 1536) sample *= 2
+        return context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+    }
+
+    /** Собирает итоговый стикер 512×512 по настройкам. */
+    fun render(src: Bitmap, p: Params): Bitmap {
+        val m0 = Matrix().apply {
+            postRotate(p.rotation.toFloat(), src.width / 2f, src.height / 2f)
+        }
+        var base = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m0, true)
+        if (p.flip) base = Bitmap.createBitmap(base, 0, 0, base.width, base.height, Matrix().apply { preScale(-1f, 1f) }, true)
+        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val fit = if (p.crop) maxOf(SIZE / base.width.toFloat(), SIZE / base.height.toFloat())
+        else minOf(SIZE / base.width.toFloat(), SIZE / base.height.toFloat())
+        val scale = fit * p.zoom
+        val tx = (SIZE - base.width * scale) / 2f + p.offsetX * SIZE / 2f
+        val ty = (SIZE - base.height * scale) / 2f + p.offsetY * SIZE / 2f
+        canvas.drawBitmap(base, Matrix().apply { postScale(scale, scale); postTranslate(tx, ty) }, paint)
+        var result = out
+        if (p.removeBg) result = removeBackground(result, p.tolerance)
+        if (p.shape != 0) {
+            val masked = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+            val c = Canvas(masked)
+            c.drawBitmap(result, 0f, 0f, null)
+            val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+            val maskBmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+            val mc = Canvas(maskBmp)
+            val rect = RectF(0f, 0f, SIZE.toFloat(), SIZE.toFloat())
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+            if (p.shape == 2) mc.drawOval(rect, fill) else mc.drawRoundRect(rect, SIZE * 0.18f, SIZE * 0.18f, fill)
+            c.drawBitmap(maskBmp, 0f, 0f, mask)
+            result = masked
+        }
+        if (p.outline > 0) result = withOutline(result, p.outline, p.outlineColor)
+        if (p.text.isNotBlank()) drawCaption(result, p)
+        return result
+    }
+
+    /** Контур вокруг непрозрачной части (как белая обводка у стикеров Telegram). */
+    private fun withOutline(src: Bitmap, width: Int, color: Int): Bitmap {
+        val inner = SIZE - width * 2
+        val small = Bitmap.createScaledBitmap(src, inner, inner, true)
+        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val tint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+        for (ring in listOf(width * 0.5f, width.toFloat())) {
+            for (i in 0 until 24) {
+                val a = Math.PI * 2 * i / 24
+                c.drawBitmap(small, width + (Math.cos(a) * ring).toFloat(), width + (Math.sin(a) * ring).toFloat(), tint)
+            }
+        }
+        c.drawBitmap(small, width.toFloat(), width.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
+    /** Подпись поверх стикера: цветной текст с тёмной обводкой, подгоняется по ширине. */
+    private fun drawCaption(bmp: Bitmap, p: Params) {
+        val c = Canvas(bmp)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.textColor
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            textSize = SIZE * p.textSize
+        }
+        val maxWidth = SIZE * 0.92f
+        val measured = fill.measureText(p.text)
+        if (measured > maxWidth) fill.textSize = fill.textSize * maxWidth / measured
+        val stroke = Paint(fill).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = fill.textSize * 0.16f
+            color = if (p.textColor == Color.BLACK) Color.WHITE else Color.BLACK
+            strokeJoin = Paint.Join.ROUND
+        }
+        val metrics = fill.fontMetrics
+        val y = when (p.textPos) {
+            0 -> SIZE * 0.04f - metrics.ascent
+            1 -> SIZE / 2f - (metrics.ascent + metrics.descent) / 2f
+            else -> SIZE * 0.96f - metrics.descent
+        }
+        c.drawText(p.text, SIZE / 2f, y, stroke)
+        c.drawText(p.text, SIZE / 2f, y, fill)
+    }
+
     /** Загружает картинку и приводит к квадрату: [crop] — обрезать по центру, иначе вписать с прозрачными полями. */
     fun load(context: Context, uri: Uri, crop: Boolean): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -61,14 +176,15 @@ object StickerLibrary {
         val h = src.height
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
-        val corners = intArrayOf(px[0], px[w - 1], px[(h - 1) * w], px[h * w - 1])
-        val ref = intArrayOf(
-            corners.sumOf { Color.red(it) } / 4,
-            corners.sumOf { Color.green(it) } / 4,
-            corners.sumOf { Color.blue(it) } / 4,
+        val corners = intArrayOf(px[0], px[w - 1], px[(h - 1) * w], px[h * w - 1]).filter { Color.alpha(it) >= 20 }
+        val ref = if (corners.isEmpty()) null else intArrayOf(
+            corners.sumOf { Color.red(it) } / corners.size,
+            corners.sumOf { Color.green(it) } / corners.size,
+            corners.sumOf { Color.blue(it) } / corners.size,
         )
         fun similar(c: Int): Boolean {
             if (Color.alpha(c) < 20) return true
+            if (ref == null) return false
             return maxOf(
                 kotlin.math.abs(Color.red(c) - ref[0]),
                 kotlin.math.abs(Color.green(c) - ref[1]),

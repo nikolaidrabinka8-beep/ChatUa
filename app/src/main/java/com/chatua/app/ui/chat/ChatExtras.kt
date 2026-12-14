@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.chatua.app.R
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import com.chatua.app.data.can
@@ -760,49 +761,101 @@ fun AttachDialog(onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit
 
 // ---------- Создание своего стикера ----------
 
-/** Предпросмотр и настройки нового стикера: обрезка/вписывание, удаление однотонного фона. */
+/** Редактор нового стикера: обрезка, масштаб, поворот, форма, контур, подпись, удаление фона. */
 @Composable
 fun StickerEditorDialog(uri: android.net.Uri, onDismiss: () -> Unit, onSave: (android.graphics.Bitmap) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var crop by remember { mutableStateOf(false) }
-    var removeBg by remember { mutableStateOf(false) }
-    var tolerance by remember { mutableStateOf(40f) }
-    val base by produceState<android.graphics.Bitmap?>(null, uri, crop) {
-        value = withContext(Dispatchers.IO) { runCatching { com.chatua.app.media.StickerLibrary.load(context, uri, crop) }.getOrNull() }
+    var p by remember { mutableStateOf(com.chatua.app.media.StickerLibrary.Params()) }
+    val source by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) { runCatching { com.chatua.app.media.StickerLibrary.decode(context, uri) }.getOrNull() }
     }
-    val result by produceState<android.graphics.Bitmap?>(null, base, removeBg, tolerance) {
-        val b = base
-        value = if (b == null) null else if (!removeBg) b else {
-            kotlinx.coroutines.delay(120)
-            withContext(Dispatchers.Default) { com.chatua.app.media.StickerLibrary.removeBackground(b, tolerance.toInt()) }
+    val result by produceState<android.graphics.Bitmap?>(null, source, p) {
+        val src = source
+        value = if (src == null) null else {
+            kotlinx.coroutines.delay(80)
+            withContext(Dispatchers.Default) { runCatching { com.chatua.app.media.StickerLibrary.render(src, p) }.getOrNull() }
         }
     }
+    val swatches = listOf(android.graphics.Color.WHITE, android.graphics.Color.BLACK, 0xFFFFD600.toInt(), 0xFFFF4081.toInt(), 0xFF40C4FF.toInt())
+
+    @Composable
+    fun Swatches(selected: Int, onPick: (Int) -> Unit) {
+        Row {
+            swatches.forEach { c ->
+                Box(
+                    Modifier.padding(end = 8.dp).size(if (selected == c) 30.dp else 24.dp).clip(CircleShape)
+                        .background(Color(c)).clickable { onPick(c) },
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun Label(text: String) = Text(text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.stk_new)) },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Box(
-                    Modifier.size(220.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                    Modifier.align(Alignment.CenterHorizontally).size(200.dp).clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
-                    result?.let { Image(it.asImageBitmap(), null, modifier = Modifier.size(220.dp)) }
+                    result?.let { Image(it.asImageBitmap(), null, modifier = Modifier.size(200.dp)) }
                 }
-                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.FilterChip(
-                        selected = !crop, onClick = { crop = false }, label = { Text(stringResource(R.string.stk_fit)) },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.material3.FilterChip(
-                        selected = crop, onClick = { crop = true }, label = { Text(stringResource(R.string.stk_crop)) },
-                    )
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.FilterChip(selected = !p.crop, onClick = { p = p.copy(crop = false) }, label = { Text(stringResource(R.string.stk_fit)) })
+                    Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.FilterChip(selected = p.crop, onClick = { p = p.copy(crop = true) }, label = { Text(stringResource(R.string.stk_crop)) })
+                    Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.FilterChip(selected = false, onClick = { p = p.copy(rotation = (p.rotation + 90) % 360) }, label = { Text("↻") })
+                    Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.FilterChip(selected = p.flip, onClick = { p = p.copy(flip = !p.flip) }, label = { Text("⇋") })
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Switch(checked = removeBg, onCheckedChange = { removeBg = it })
+                Label(stringResource(R.string.stk_zoom))
+                androidx.compose.material3.Slider(value = p.zoom, onValueChange = { p = p.copy(zoom = it) }, valueRange = 0.5f..3f)
+                Label(stringResource(R.string.stk_move_x))
+                androidx.compose.material3.Slider(value = p.offsetX, onValueChange = { p = p.copy(offsetX = it) }, valueRange = -1f..1f)
+                Label(stringResource(R.string.stk_move_y))
+                androidx.compose.material3.Slider(value = p.offsetY, onValueChange = { p = p.copy(offsetY = it) }, valueRange = -1f..1f)
+                Label(stringResource(R.string.stk_shape))
+                Row {
+                    listOf("■", "▢", "●").forEachIndexed { i, sym ->
+                        androidx.compose.material3.FilterChip(
+                            selected = p.shape == i, onClick = { p = p.copy(shape = i) }, label = { Text(sym) },
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                }
+                Label(stringResource(R.string.stk_outline))
+                androidx.compose.material3.Slider(value = p.outline.toFloat(), onValueChange = { p = p.copy(outline = it.toInt()) }, valueRange = 0f..24f)
+                if (p.outline > 0) Swatches(p.outlineColor) { p = p.copy(outlineColor = it) }
+                Label(stringResource(R.string.stk_text))
+                androidx.compose.material3.OutlinedTextField(
+                    value = p.text, onValueChange = { p = p.copy(text = it.take(40)) }, singleLine = true,
+                    placeholder = { Text(stringResource(R.string.stk_text_hint)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                if (p.text.isNotBlank()) {
+                    Swatches(p.textColor) { p = p.copy(textColor = it) }
+                    Row(Modifier.padding(top = 6.dp)) {
+                        listOf("⬆", "⬍", "⬇").forEachIndexed { i, sym ->
+                            androidx.compose.material3.FilterChip(
+                                selected = p.textPos == i, onClick = { p = p.copy(textPos = i) }, label = { Text(sym) },
+                                modifier = Modifier.padding(end = 6.dp),
+                            )
+                        }
+                    }
+                    Label(stringResource(R.string.stk_text_size))
+                    androidx.compose.material3.Slider(value = p.textSize, onValueChange = { p = p.copy(textSize = it) }, valueRange = 0.06f..0.25f)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = p.removeBg, onCheckedChange = { p = p.copy(removeBg = it) })
                     Text(stringResource(R.string.stk_remove_bg), modifier = Modifier.padding(start = 10.dp), fontSize = 14.sp)
                 }
-                if (removeBg) {
-                    androidx.compose.material3.Slider(value = tolerance, onValueChange = { tolerance = it }, valueRange = 5f..120f)
+                if (p.removeBg) {
+                    androidx.compose.material3.Slider(value = p.tolerance.toFloat(), onValueChange = { p = p.copy(tolerance = it.toInt()) }, valueRange = 5f..120f)
                 }
             }
         },
