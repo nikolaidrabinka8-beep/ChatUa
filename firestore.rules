@@ -125,6 +125,19 @@ service cloud.firestore {
       // Удалить группу или канал целиком может только владелец.
       allow delete: if request.auth != null && isGroup(resource.data) && isOwner(resource.data);
 
+      // Голосовой чат: присутствие и сигналы WebRTC между участниками.
+      match /voice/{uid} {
+        allow read: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow create, update, delete: if request.auth != null && request.auth.uid == uid
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+      }
+      match /voiceSignals/{sid} {
+        allow create: if request.auth != null && request.resource.data.from == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow read, delete: if request.auth != null && resource.data.to == request.auth.uid;
+      }
+
       match /messages/{msgId} {
         // Части больших файлов (фото, видео, файлы): читают участники, пишет и удаляет автор сообщения.
         match /parts/{partId} {

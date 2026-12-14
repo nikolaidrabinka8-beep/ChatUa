@@ -223,6 +223,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     val showError: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     var moreMenu by remember { mutableStateOf(false) }
+    var voiceDialog by remember { mutableStateOf(false) }
     var gifs by remember { mutableStateOf(com.chatua.app.media.GifLibrary.list(context)) }
     var showAttach by remember { mutableStateOf(false) }
     var myStickers by remember { mutableStateOf(com.chatua.app.media.StickerLibrary.list(context)) }
@@ -494,6 +495,11 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             }
                         }
                     }
+                    if (current != null && current.kind == ChatKind.GROUP && cloud && current.remoteId != null) {
+                        IconButton(onClick = { voiceDialog = true }) {
+                            Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.vc_title))
+                        }
+                    }
                     if (current != null && current.kind == ChatKind.CONTACT && cloud && !current.peerUid.isNullOrBlank()) {
                         IconButton(onClick = {
                             val peer = current.peerUid.orEmpty()
@@ -546,6 +552,19 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                     onForMe = { items.forEach { vm.deleteForMe(it) }; deleteItems = null; selected = emptySet() },
                     onForAll = { items.forEach { vm.delete(it) }; deleteItems = null; selected = emptySet() },
                     onDismiss = { deleteItems = null },
+                )
+            }
+            if (current != null && current.kind == ChatKind.GROUP && current.remoteId != null) {
+                com.chatua.app.ui.chat.VoiceBanner(
+                    chat = current,
+                    onOpen = { voiceDialog = true },
+                )
+            }
+            if (voiceDialog && current != null) {
+                com.chatua.app.ui.chat.VoiceDialog(
+                    chat = current,
+                    onDismiss = { voiceDialog = false },
+                    onStarted = { vm.send(context.getString(R.string.vc_started), null) },
                 )
             }
             val pinnedId = current?.pinnedRemoteId

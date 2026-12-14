@@ -393,4 +393,19 @@
     <string name="del_title_many">Delete messages?</string>
     <string name="del_me">Delete for me</string>
     <string name="del_all">Delete for everyone</string>
+    <string name="vc_title">Voice chat</string>
+    <string name="vc_start">Start voice chat</string>
+    <string name="vc_join">Join</string>
+    <string name="vc_banner">🎙 Voice chat · %1$d</string>
+    <string name="vc_in">🎙 You are in the voice chat</string>
+    <string name="vc_leave">Leave</string>
+    <string name="vc_busy">Finish the call first</string>
+    <string name="vc_full">The voice chat is full (6 people max)</string>
+    <string name="vc_failed">Couldn\'t join the voice chat</string>
+    <string name="vc_started">🎙 Voice chat started</string>
+    <string name="vc_mute">Mute microphone</string>
+    <string name="vc_unmute">Unmute microphone</string>
+    <string name="vc_speaker">Speaker</string>
+    <string name="vc_you">you</string>
+    <string name="vc_muted">muted</string>
 </resources>

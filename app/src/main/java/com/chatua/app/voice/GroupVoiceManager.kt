@@ -1,0 +1,394 @@
+package com.chatua.app.voice
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.chatua.app.R
+import com.chatua.app.call.CallPhase
+import com.chatua.app.call.CallService
+import com.chatua.app.data.ChatEntity
+import com.chatua.app.data.FirebaseBackend
+import com.google.firebase.firestore.DocumentChange
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
+import org.webrtc.AudioTrack
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+data class VoiceParticipant(val uid: String, val name: String, val muted: Boolean)
+
+data class VoiceState(
+    val chatRemoteId: String,
+    val title: String,
+    val muted: Boolean = false,
+    val speaker: Boolean = true,
+    /** uid → установлено ли аудио-соединение. */
+    val peers: Map<String, Boolean> = emptyMap(),
+)
+
+/**
+ * Голосовой чат в группе: полносвязная сеть WebRTC (каждый с каждым), только звук, до 6 человек.
+ * Присутствие: `chats/{id}/voice/{uid}` (с пульсом), сигналы: `chats/{id}/voiceSignals`.
+ * Новичок звонит всем, кто уже в комнате; при одновременном входе спор решается по uid.
+ */
+class GroupVoiceManager(
+    private val context: Context,
+    private val backend: FirebaseBackend,
+    private val calls: com.chatua.app.call.CallManager,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val ui = Handler(Looper.getMainLooper())
+
+    private val _state = MutableStateFlow<VoiceState?>(null)
+    val state: StateFlow<VoiceState?> = _state.asStateFlow()
+
+    private val _members = MutableStateFlow<List<VoiceParticipant>>(emptyList())
+    /** Участники комнаты, в которой я сейчас нахожусь. */
+    val members: StateFlow<List<VoiceParticipant>> = _members.asStateFlow()
+
+    private val factory: PeerConnectionFactory by lazy {
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions(),
+        )
+        PeerConnectionFactory.builder().createPeerConnectionFactory()
+    }
+
+    private class Peer(val uid: String, val pc: PeerConnection, val offerer: Boolean) {
+        var remoteSet = false
+        val pending = mutableListOf<IceCandidate>()
+    }
+
+    private val peers = HashMap<String, Peer>()
+    private val early = HashMap<String, MutableList<IceCandidate>>()
+    private var audioTrack: AudioTrack? = null
+    private var audioSource: org.webrtc.AudioSource? = null
+    private var signalsReg: ListenerRegistration? = null
+    private var presenceReg: ListenerRegistration? = null
+    private var heartbeat: Job? = null
+    private var myUid = ""
+    private var myName = ""
+
+    private fun toast(res: Int) = ui.post { Toast.makeText(context, res, Toast.LENGTH_LONG).show() }
+    private fun audio() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    private fun iceServers() = listOf(
+        PeerConnection.IceServer.builder(listOf("stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302")).createIceServer(),
+        PeerConnection.IceServer.builder(
+            listOf("turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turns:openrelay.metered.ca:443?transport=tcp"),
+        ).setUsername("openrelayproject").setPassword("openrelayproject").createIceServer(),
+    )
+
+    private fun voiceCol(chatRemote: String) =
+        backend.firestore!!.collection("chats").document(chatRemote).collection("voice")
+
+    private fun signalCol(chatRemote: String) =
+        backend.firestore!!.collection("chats").document(chatRemote).collection("voiceSignals")
+
+    // ---------- Комната: кто сейчас говорит (для баннера в чате) ----------
+    fun room(chatRemote: String): Flow<List<VoiceParticipant>> {
+        val db = backend.firestore ?: return flow { emit(emptyList()) }
+        val snapshots = callbackFlow<List<DocumentSnapshot>> {
+            val reg = db.collection("chats").document(chatRemote).collection("voice")
+                .addSnapshotListener { snap, _ -> if (snap != null) trySend(snap.documents) }
+            awaitClose { reg.remove() }
+        }
+        val ticker = flow { while (true) { emit(System.currentTimeMillis()); delay(10_000) } }
+        return combine(snapshots, ticker) { docs, now -> docs.mapNotNull { activeOrNull(it, now) } }
+    }
+
+    private fun activeOrNull(d: DocumentSnapshot, now: Long): VoiceParticipant? {
+        val ts = d.getTimestamp("ts", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: now
+        if (now - ts > STALE_MS) return null
+        return VoiceParticipant(d.id, d.getString("name").orEmpty(), d.getBoolean("muted") ?: false)
+    }
+
+    // ---------- Вход и выход ----------
+    fun join(chat: ChatEntity) {
+        val chatRemote = chat.remoteId ?: return
+        val me = backend.user.value
+        if (me == null || backend.firestore == null) return
+        if (_state.value != null) return
+        if (calls.state.value.phase != CallPhase.IDLE) {
+            toast(R.string.vc_busy)
+            return
+        }
+        myUid = me.uid
+        myName = me.name
+        _state.value = VoiceState(chatRemote, chat.title)
+        scope.launch {
+            try {
+                val existing = voiceCol(chatRemote).get().await().documents
+                    .mapNotNull { activeOrNull(it, System.currentTimeMillis()) }.filter { it.uid != myUid }
+                if (existing.size >= MAX_PEOPLE - 1) {
+                    toast(R.string.vc_full)
+                    _state.value = null
+                    return@launch
+                }
+                startAudio()
+                ContextCompat.startForegroundService(context, Intent(context, CallService::class.java))
+                // Сначала объявляем себя в комнате, потом звоним тем, кто уже там.
+                voiceCol(chatRemote).document(myUid).set(
+                    mapOf("name" to myName, "muted" to false, "ts" to FieldValue.serverTimestamp()),
+                ).await()
+                listenSignals(chatRemote)
+                listenPresence(chatRemote)
+                existing.forEach { connect(chatRemote, it.uid, offerer = true) }
+                heartbeat = scope.launch {
+                    while (true) {
+                        delay(20_000)
+                        runCatching {
+                            voiceCol(chatRemote).document(myUid).update("ts", FieldValue.serverTimestamp())
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                toast(R.string.vc_failed)
+                leave()
+            }
+        }
+    }
+
+    fun leave() {
+        val st = _state.value ?: return
+        _state.value = null
+        heartbeat?.cancel(); heartbeat = null
+        signalsReg?.remove(); signalsReg = null
+        presenceReg?.remove(); presenceReg = null
+        runCatching { voiceCol(st.chatRemoteId).document(myUid).delete() }
+        synchronized(peers) {
+            peers.values.forEach { runCatching { it.pc.close() } }
+            peers.clear()
+        }
+        early.clear()
+        runCatching { audioTrack?.setEnabled(false); audioTrack?.dispose() }
+        runCatching { audioSource?.dispose() }
+        audioTrack = null; audioSource = null
+        runCatching {
+            audio().mode = AudioManager.MODE_NORMAL
+            audio().isSpeakerphoneOn = false
+        }
+        context.stopService(Intent(context, CallService::class.java))
+        _members.value = emptyList()
+    }
+
+    fun toggleMute() {
+        val st = _state.value ?: return
+        val muted = !st.muted
+        audioTrack?.setEnabled(!muted)
+        _state.update { it?.copy(muted = muted) }
+        runCatching { voiceCol(st.chatRemoteId).document(myUid).update("muted", muted) }
+    }
+
+    fun toggleSpeaker() {
+        val st = _state.value ?: return
+        val on = !st.speaker
+        audio().isSpeakerphoneOn = on
+        _state.update { it?.copy(speaker = on) }
+    }
+
+    private fun startAudio() {
+        audio().mode = AudioManager.MODE_IN_COMMUNICATION
+        audio().isSpeakerphoneOn = true
+        val source = factory.createAudioSource(MediaConstraints())
+        audioSource = source
+        audioTrack = factory.createAudioTrack("voice0", source).also { it.setEnabled(true) }
+    }
+
+    // ---------- Присутствие ----------
+    private fun listenPresence(chatRemote: String) {
+        presenceReg = voiceCol(chatRemote).addSnapshotListener { snap, _ ->
+            if (snap == null) return@addSnapshotListener
+            val now = System.currentTimeMillis()
+            val active = snap.documents.mapNotNull { activeOrNull(it, now) }
+            _members.value = active
+            val ids = active.map { it.uid }.toSet()
+            // Тех, кто ушёл, отключаем.
+            val gone = synchronized(peers) { peers.keys.filter { it !in ids } }
+            gone.forEach { closePeer(it) }
+        }
+    }
+
+    private fun closePeer(uid: String) {
+        val p = synchronized(peers) { peers.remove(uid) } ?: return
+        runCatching { p.pc.close() }
+        _state.update { st -> st?.copy(peers = st.peers - uid) }
+    }
+
+    // ---------- Сигналы ----------
+    private fun listenSignals(chatRemote: String) {
+        signalsReg = signalCol(chatRemote).whereEqualTo("to", myUid).addSnapshotListener { snap, _ ->
+            snap?.documentChanges?.filter { it.type == DocumentChange.Type.ADDED }?.forEach { change ->
+                val d = change.document
+                val from = d.getString("from") ?: return@forEach
+                val kind = d.getString("kind") ?: return@forEach
+                scope.launch {
+                    try {
+                        when (kind) {
+                            "offer" -> handleOffer(chatRemote, from, d.getString("sdp").orEmpty())
+                            "answer" -> {
+                                val p = synchronized(peers) { peers[from] }
+                                if (p != null && !p.remoteSet) {
+                                    p.pc.setRemoteAwait(SessionDescription(SessionDescription.Type.ANSWER, d.getString("sdp").orEmpty()))
+                                    p.remoteSet = true
+                                    drain(p)
+                                }
+                            }
+                            "cand" -> {
+                                val c = IceCandidate(d.getString("sdpMid"), (d.getLong("sdpMLineIndex") ?: 0L).toInt(), d.getString("candidate").orEmpty())
+                                val p = synchronized(peers) { peers[from] }
+                                if (p != null && p.remoteSet) p.pc.addIceCandidate(c)
+                                else if (p != null) synchronized(p.pending) { p.pending += c }
+                                else early.getOrPut(from) { mutableListOf() }.add(c)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // единичный сбой сигнала не должен ронять комнату
+                    }
+                    runCatching { d.reference.delete() }
+                }
+            }
+        }
+    }
+
+    private fun drain(p: Peer) {
+        synchronized(p.pending) {
+            p.pending.forEach { p.pc.addIceCandidate(it) }
+            p.pending.clear()
+        }
+    }
+
+    private fun send(chatRemote: String, to: String, data: Map<String, Any?>) {
+        signalCol(chatRemote).add(
+            data + mapOf("from" to myUid, "to" to to, "ts" to FieldValue.serverTimestamp()),
+        )
+    }
+
+    private fun newPeer(chatRemote: String, uid: String, offerer: Boolean): Peer {
+        val config = PeerConnection.RTCConfiguration(iceServers()).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
+        val pc = factory.createPeerConnection(config, object : PeerConnection.Observer {
+            override fun onSignalingChange(p0: PeerConnection.SignalingState?) {}
+            override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
+                when (p0) {
+                    PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED ->
+                        _state.update { st -> st?.copy(peers = st.peers + (uid to true)) }
+                    PeerConnection.IceConnectionState.FAILED, PeerConnection.IceConnectionState.CLOSED ->
+                        _state.update { st -> st?.copy(peers = st.peers + (uid to false)) }
+                    else -> {}
+                }
+            }
+            override fun onIceConnectionReceivingChange(p0: Boolean) {}
+            override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {}
+            override fun onIceCandidate(p0: IceCandidate?) {
+                if (p0 == null) return
+                send(chatRemote, uid, mapOf("kind" to "cand", "candidate" to p0.sdp, "sdpMid" to p0.sdpMid, "sdpMLineIndex" to p0.sdpMLineIndex))
+            }
+            override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
+            override fun onAddStream(p0: MediaStream?) {}
+            override fun onRemoveStream(p0: MediaStream?) {}
+            override fun onDataChannel(p0: org.webrtc.DataChannel?) {}
+            override fun onRenegotiationNeeded() {}
+        }) ?: error("PeerConnection")
+        audioTrack?.let { pc.addTrack(it, listOf("voice")) }
+        val peer = Peer(uid, pc, offerer)
+        synchronized(peers) { peers[uid] = peer }
+        _state.update { st -> st?.copy(peers = st.peers + (uid to false)) }
+        return peer
+    }
+
+    private suspend fun connect(chatRemote: String, uid: String, offerer: Boolean) {
+        val peer = newPeer(chatRemote, uid, offerer)
+        val offer = peer.pc.createOfferAwait()
+        peer.pc.setLocalAwait(offer)
+        send(chatRemote, uid, mapOf("kind" to "offer", "sdp" to offer.description))
+    }
+
+    private suspend fun handleOffer(chatRemote: String, from: String, sdp: String) {
+        val existing = synchronized(peers) { peers[from] }
+        if (existing != null) {
+            // Оба позвонили друг другу одновременно: уступает тот, у кого uid больше.
+            if (existing.offerer && myUid < from) return
+            closePeer(from)
+        }
+        val peer = newPeer(chatRemote, from, offerer = false)
+        peer.pc.setRemoteAwait(SessionDescription(SessionDescription.Type.OFFER, sdp))
+        peer.remoteSet = true
+        early.remove(from)?.forEach { peer.pc.addIceCandidate(it) }
+        drain(peer)
+        val answer = peer.pc.createAnswerAwait()
+        peer.pc.setLocalAwait(answer)
+        send(chatRemote, from, mapOf("kind" to "answer", "sdp" to answer.description))
+    }
+
+    private companion object {
+        const val MAX_PEOPLE = 6
+        const val STALE_MS = 90_000L
+    }
+}
+
+private open class VcSdp : SdpObserver {
+    override fun onCreateSuccess(p0: SessionDescription?) {}
+    override fun onSetSuccess() {}
+    override fun onCreateFailure(p0: String?) {}
+    override fun onSetFailure(p0: String?) {}
+}
+
+private val noConstraints = MediaConstraints()
+
+private suspend fun PeerConnection.createOfferAwait(): SessionDescription = suspendCancellableCoroutine { c ->
+    createOffer(object : VcSdp() {
+        override fun onCreateSuccess(p0: SessionDescription?) { if (p0 != null) c.resume(p0) }
+        override fun onCreateFailure(p0: String?) { c.resumeWithException(IllegalStateException(p0)) }
+    }, noConstraints)
+}
+
+private suspend fun PeerConnection.createAnswerAwait(): SessionDescription = suspendCancellableCoroutine { c ->
+    createAnswer(object : VcSdp() {
+        override fun onCreateSuccess(p0: SessionDescription?) { if (p0 != null) c.resume(p0) }
+        override fun onCreateFailure(p0: String?) { c.resumeWithException(IllegalStateException(p0)) }
+    }, noConstraints)
+}
+
+private suspend fun PeerConnection.setLocalAwait(d: SessionDescription): Unit = suspendCancellableCoroutine { c ->
+    setLocalDescription(object : VcSdp() {
+        override fun onSetSuccess() { c.resume(Unit) }
+        override fun onSetFailure(p0: String?) { c.resumeWithException(IllegalStateException(p0)) }
+    }, d)
+}
+
+private suspend fun PeerConnection.setRemoteAwait(d: SessionDescription): Unit = suspendCancellableCoroutine { c ->
+    setRemoteDescription(object : VcSdp() {
+        override fun onSetSuccess() { c.resume(Unit) }
+        override fun onSetFailure(p0: String?) { c.resumeWithException(IllegalStateException(p0)) }
+    }, d)
+}
