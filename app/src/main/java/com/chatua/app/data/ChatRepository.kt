@@ -182,6 +182,23 @@ class ChatRepository(
 
     fun observePeer(chat: ChatEntity): Flow<PeerInfo> = backend.observePeer(chat)
 
+    /** Сообщение, к которому нужно прокрутить чат после перехода из поиска. */
+    val jumpTo = MutableStateFlow<Long?>(null)
+
+    suspend fun searchMessages(query: String): List<MessageEntity> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        return dao.textMessages().filter { it.text.contains(q, ignoreCase = true) }.take(50)
+    }
+
+    suspend fun deleteMessageForMe(chatId: Long, messageId: Long) {
+        val message = dao.getMessage(messageId) ?: return
+        message.remoteId?.let { backend.hideMessage(it) }
+        dao.deleteMessage(messageId)
+        val last = dao.lastMessage(chatId)
+        dao.updateLast(chatId, last?.text.orEmpty(), last?.timestamp ?: 0L, 0)
+    }
+
     suspend fun deleteMessage(chatId: Long, messageId: Long) {
         val message = dao.getMessage(messageId) ?: return
         val chat = dao.getChat(chatId)

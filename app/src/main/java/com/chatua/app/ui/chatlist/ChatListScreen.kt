@@ -89,6 +89,7 @@ fun ChatListScreen(
     val archived by vm.archived.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
+    val hits by vm.hits.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     var folderDialog by remember { mutableStateOf(false) }
     var folderPickFor by remember { mutableStateOf<ChatEntity?>(null) }
@@ -167,7 +168,7 @@ fun ChatListScreen(
             onDeleteFolder = { vm.deleteFolder(it) },
         )
         Box(Modifier.weight(1f)) {
-        if (chats.isEmpty()) {
+        if (chats.isEmpty() && hits.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = when {
@@ -233,6 +234,35 @@ fun ChatListScreen(
                         modifier = Modifier.padding(start = 78.dp),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     )
+                }
+                if (hits.isNotEmpty() && query.isNotBlank()) {
+                    item(key = "hits_header") {
+                        Text(
+                            stringResource(R.string.srch_messages),
+                            color = colors.accentText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp),
+                        )
+                    }
+                    items(hits, key = { "hit_" + it.message.id }) { hit ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clickable { vm.jumpTo(hit.message.id); onOpenChat(hit.chat.id) }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(hit.chat.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                            val plain = com.chatua.app.text.Markup.strip(hit.message.text).replace('\n', ' ')
+                            val at = plain.indexOf(query.trim(), ignoreCase = true).coerceAtLeast(0)
+                            val from = (at - 25).coerceAtLeast(0)
+                            Text(
+                                (if (from > 0) "…" else "") + plain.drop(from).take(90),
+                                color = colors.meta,
+                                fontSize = 14.sp,
+                                maxLines = 2,
+                            )
+                        }
+                    }
                 }
             }
         }

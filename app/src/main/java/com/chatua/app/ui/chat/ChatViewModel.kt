@@ -179,6 +179,13 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         repo.setTyping(chatId)
     }
 
+    val jumpTo = repo.jumpTo
+    fun clearJump() { repo.jumpTo.value = null }
+
+    fun deleteForMe(message: MessageEntity) {
+        viewModelScope.launch { repo.deleteMessageForMe(chatId, message.id) }
+    }
+
     fun delete(message: MessageEntity) {
         viewModelScope.launch { repo.deleteMessage(chatId, message.id) }
     }

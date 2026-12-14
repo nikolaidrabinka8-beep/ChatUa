@@ -10,10 +10,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class MessageHit(val chat: ChatEntity, val message: com.chatua.app.data.MessageEntity)
+
+@OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ChatListViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as ChatUaApp).container
     private val repo = container.repository
@@ -29,6 +34,16 @@ class ChatListViewModel(app: Application) : AndroidViewModel(app) {
     val archived = prefs.archived
     val folders = prefs.folders
     val drafts = prefs.drafts
+
+    /** Сообщения, найденные по тексту запроса во всех чатах. */
+    val hits: StateFlow<List<MessageHit>> = combine(query, repo.chats) { q, chats -> q.trim() to chats }
+        .debounce(250)
+        .mapLatest { (q, chats) ->
+            repo.searchMessages(q).mapNotNull { m -> chats.firstOrNull { it.id == m.chatId }?.let { MessageHit(it, m) } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun jumpTo(messageId: Long) { repo.jumpTo.value = messageId }
 
     /** Вкладка списка: 0 — все, -1 — архив, иначе id папки. */
     val filter = MutableStateFlow(0L)

@@ -386,4 +386,11 @@
     <string name="stk_text">Caption</string>
     <string name="stk_text_hint">Text on the sticker</string>
     <string name="stk_text_size">Text size</string>
+    <string name="srch_in_chat">Search in chat</string>
+    <string name="srch_hint">Search</string>
+    <string name="srch_messages">Messages</string>
+    <string name="del_title">Delete message?</string>
+    <string name="del_title_many">Delete messages?</string>
+    <string name="del_me">Delete for me</string>
+    <string name="del_all">Delete for everyone</string>
 </resources>

@@ -553,6 +553,7 @@ class FirebaseBackend(
                 dao.deleteMessageByRemoteId(doc.id)
                 continue
             }
+            if (chatPrefs.isHidden(doc.id)) continue
             val sender = doc.getString("senderId") ?: continue
             val text = doc.getString("text") ?: continue
             val time = doc.getTimestamp("timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -673,6 +674,9 @@ class FirebaseBackend(
     }
 
     /** Сообщение сразу появляется в Room, а в Firestore уходит в фоне (работает и офлайн). */
+    /** «Удалить у себя»: сообщение остаётся в облаке, но этот телефон его больше не показывает. */
+    fun hideMessage(remoteId: String) = chatPrefs.hide(remoteId)
+
     val myUid: String? get() = _user.value?.uid
     val myName: String get() = _user.value?.name.orEmpty()
 

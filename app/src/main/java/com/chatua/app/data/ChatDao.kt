@@ -63,6 +63,9 @@ interface ChatDao {
     @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY timestamp ASC, id ASC")
     fun observeMessages(chatId: Long): Flow<List<MessageEntity>>
 
+    @Query("SELECT * FROM messages WHERE mediaType = 0 ORDER BY timestamp DESC LIMIT 5000")
+    suspend fun textMessages(): List<MessageEntity>
+
     @Query("SELECT * FROM messages WHERE id = :id")
     suspend fun getMessage(id: Long): MessageEntity?
 

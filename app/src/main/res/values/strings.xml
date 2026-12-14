@@ -390,4 +390,11 @@
     <string name="stk_text">Підпис</string>
     <string name="stk_text_hint">Текст на стікері</string>
     <string name="stk_text_size">Розмір тексту</string>
+    <string name="srch_in_chat">Пошук у чаті</string>
+    <string name="srch_hint">Пошук</string>
+    <string name="srch_messages">Повідомлення</string>
+    <string name="del_title">Видалити повідомлення?</string>
+    <string name="del_title_many">Видалити повідомлення?</string>
+    <string name="del_me">Видалити в мене</string>
+    <string name="del_all">Видалити в усіх</string>
 </resources>

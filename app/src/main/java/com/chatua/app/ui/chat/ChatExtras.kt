@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.chatua.app.R
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
@@ -875,4 +878,94 @@ fun StickerImage(path: String) {
         value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
     }
     bmp?.let { Image(it.asImageBitmap(), null, modifier = Modifier.size(160.dp)) }
+}
+
+// ---------- Поиск в чате и удаление «у себя / у всех» ----------
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun ChatSearchBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    position: Int,
+    total: Int,
+    onOlder: () -> Unit,
+    onNewer: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = LocalChatColors.current
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    androidx.compose.material3.TopAppBar(
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.appBar,
+            titleContentColor = colors.onAppBar,
+            navigationIconContentColor = colors.onAppBar,
+            actionIconContentColor = colors.onAppBar,
+        ),
+        navigationIcon = {
+            androidx.compose.material3.IconButton(onClick = onClose) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = null)
+            }
+        },
+        title = {
+            androidx.compose.material3.TextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.srch_hint), color = colors.onAppBar.copy(alpha = 0.6f)) },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = colors.onAppBar,
+                    unfocusedTextColor = colors.onAppBar,
+                    cursorColor = colors.onAppBar,
+                ),
+            )
+        },
+        actions = {
+            if (query.isNotBlank()) {
+                Text(if (total == 0) "0" else "$position/$total", color = colors.onAppBar, fontSize = 13.sp)
+            }
+            androidx.compose.material3.IconButton(onClick = onOlder, enabled = total > 0) {
+                Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, contentDescription = null)
+            }
+            androidx.compose.material3.IconButton(onClick = onNewer, enabled = total > 0) {
+                Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null)
+            }
+        },
+    )
+}
+
+/** Выбор: удалить только у себя или у всех. */
+@Composable
+fun DeleteDialog(
+    count: Int,
+    canForAll: Boolean,
+    localOnly: Boolean,
+    onForMe: () -> Unit,
+    onForAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (count > 1) R.string.del_title_many else R.string.del_title)) },
+        text = {
+            Column {
+                if (localOnly) {
+                    androidx.compose.material3.TextButton(onClick = onForAll) { Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error) }
+                } else {
+                    androidx.compose.material3.TextButton(onClick = onForMe) { Text(stringResource(R.string.del_me)) }
+                    if (canForAll) {
+                        androidx.compose.material3.TextButton(onClick = onForAll) { Text(stringResource(R.string.del_all), color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

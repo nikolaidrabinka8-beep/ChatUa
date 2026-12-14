@@ -163,6 +163,11 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
 
     var input by rememberSaveable { mutableStateOf(vm.initialDraft()) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
+    var chatSearch by remember { mutableStateOf(false) }
+    var chatQuery by remember { mutableStateOf("") }
+    var matchIdx by remember { mutableStateOf(0) }
+    var highlightId by remember { mutableStateOf<Long?>(null) }
+    var deleteItems by remember { mutableStateOf<List<MessageEntity>?>(null) }
     val p2pProgress by (context.applicationContext as com.chatua.app.ChatUaApp).container.p2p.progress.collectAsStateWithLifecycle()
     var forwardItems by remember { mutableStateOf<List<MessageEntity>?>(null) }
     var showSchedule by remember { mutableStateOf(false) }
@@ -344,8 +349,35 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
     }
 
     LaunchedEffect(messages.size) {
-        if (rows.isNotEmpty()) listState.animateScrollToItem(0)
+        if (rows.isNotEmpty() && !chatSearch) listState.animateScrollToItem(0)
     }
+
+    // Поиск внутри чата: совпадения идут от новых к старым, стрелка «вверх» ведёт к более старым.
+    val matches = remember(rows, chatQuery) {
+        if (chatQuery.isBlank()) emptyList()
+        else rows.filterIsInstance<ChatRow.Msg>().map { it.message }
+            .filter { it.mediaType == MediaType.TEXT && it.text.contains(chatQuery.trim(), ignoreCase = true) }
+    }
+    LaunchedEffect(chatQuery) { matchIdx = 0 }
+    LaunchedEffect(matches, matchIdx) {
+        val m = matches.getOrNull(matchIdx) ?: return@LaunchedEffect
+        highlightId = m.id
+        val idx = rows.indexOfFirst { it is ChatRow.Msg && it.message.id == m.id }
+        if (idx >= 0) listState.animateScrollToItem(idx)
+    }
+    // Переход из общего поиска: прокрутить к найденному сообщению и подсветить.
+    val jump by vm.jumpTo.collectAsStateWithLifecycle()
+    LaunchedEffect(jump, rows.size) {
+        val id = jump ?: return@LaunchedEffect
+        val idx = rows.indexOfFirst { it is ChatRow.Msg && it.message.id == id }
+        if (idx < 0) return@LaunchedEffect
+        highlightId = id
+        listState.scrollToItem(idx)
+        vm.clearJump()
+        kotlinx.coroutines.delay(2500)
+        if (!chatSearch) highlightId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = chatSearch) { chatSearch = false; chatQuery = ""; highlightId = null }
 
     // Сообщаем собеседнику «печатает…» только при наборе нового сообщения.
     LaunchedEffect(input) {
@@ -438,6 +470,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                             }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.srch_in_chat)) },
+                                    onClick = { moreMenu = false; chatSearch = true },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.ttl_title)) },
                                     onClick = { moreMenu = false; ttlDialog = true },
                                 )
@@ -479,16 +515,38 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                 val chosen = rows.filterIsInstance<ChatRow.Msg>().map { it.message }.filter { it.id in selected }
                 com.chatua.app.ui.chat.SelectionBar(
                     count = selected.size,
-                    canDelete = chosen.all { m -> m.isOutgoing || m.remoteId == null || (groupLike && current?.can(Rights.DELETE) == true) },
+                    canDelete = true,
                     onClose = { selected = emptySet() },
                     onForward = { forwardItems = chosen },
                     onCopy = {
                         clipboardManager.setText(AnnotatedString(chosen.sortedBy { it.timestamp }.joinToString("\n") { it.text }))
                         selected = emptySet()
                     },
-                    onDelete = { chosen.forEach { vm.delete(it) }; selected = emptySet() },
+                    onDelete = { deleteItems = chosen },
                 )
             }
+            if (chatSearch && selected.isEmpty()) {
+                com.chatua.app.ui.chat.ChatSearchBar(
+                    query = chatQuery,
+                    onQuery = { chatQuery = it },
+                    position = if (matches.isEmpty()) 0 else matchIdx.coerceIn(0, matches.size - 1) + 1,
+                    total = matches.size,
+                    onOlder = { if (matches.isNotEmpty()) matchIdx = (matchIdx + 1).coerceAtMost(matches.size - 1) },
+                    onNewer = { if (matches.isNotEmpty()) matchIdx = (matchIdx - 1).coerceAtLeast(0) },
+                    onClose = { chatSearch = false; chatQuery = ""; highlightId = null },
+                )
+            }
+            }
+            deleteItems?.let { items ->
+                val forAll = items.all { m -> m.isOutgoing || m.remoteId == null || (groupLike && current?.can(Rights.DELETE) == true) }
+                com.chatua.app.ui.chat.DeleteDialog(
+                    count = items.size,
+                    canForAll = forAll,
+                    localOnly = items.all { it.remoteId == null },
+                    onForMe = { items.forEach { vm.deleteForMe(it) }; deleteItems = null; selected = emptySet() },
+                    onForAll = { items.forEach { vm.delete(it) }; deleteItems = null; selected = emptySet() },
+                    onDismiss = { deleteItems = null },
+                )
             }
             val pinnedId = current?.pinnedRemoteId
             if (pinnedId != null) {
@@ -681,7 +739,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                                     replyTo = null
                                     input = message.text
                                 },
-                                onDelete = { vm.delete(message) },
+                                onDelete = { deleteItems = listOf(message) },
+                                highlight = message.id == highlightId,
                                 selected = message.id in selected,
                                 selectionMode = selected.isNotEmpty(),
                                 onToggleSelect = { selected = if (message.id in selected) selected - message.id else selected + message.id },
@@ -744,6 +803,7 @@ private fun MessageBubble(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     selected: Boolean,
+    highlight: Boolean,
     selectionMode: Boolean,
     onToggleSelect: () -> Unit,
     onForward: () -> Unit,
@@ -767,7 +827,7 @@ private fun MessageBubble(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (selected) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
+            .background(if (highlight) colors.accentText.copy(alpha = 0.3f) else if (selected) colors.accentText.copy(alpha = 0.18f) else Color.Transparent)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start,
     ) {
@@ -969,7 +1029,7 @@ private fun MessageBubble(
                     )
                 }
                 // Чужие сообщения в облачном чате удалить нельзя (правила Firestore).
-                if (canDelete) {
+                run {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_delete)) },
                         onClick = {

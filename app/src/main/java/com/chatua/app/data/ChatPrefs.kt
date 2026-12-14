@@ -43,6 +43,16 @@ class ChatPrefs(context: Context) {
         _archived.value = next
     }
 
+    // ---------- Удалено «у себя» ----------
+    private var hidden: Set<String> = prefs.getString("hidden", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+
+    fun hide(remoteId: String) {
+        hidden = hidden + remoteId
+        prefs.edit().putString("hidden", hidden.joinToString(",")).apply()
+    }
+
+    fun isHidden(remoteId: String) = remoteId in hidden
+
     // ---------- Папки ----------
     private fun readFolders(): List<Folder> = runCatching {
         val arr = JSONArray(prefs.getString("folders", "[]"))
