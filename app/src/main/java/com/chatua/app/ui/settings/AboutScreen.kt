@@ -48,7 +48,7 @@ fun AboutScreen(onDismiss: () -> Unit) {
         val version = remember {
             runCatching {
                 val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                "${info.versionName} (${info.longVersionCode})"
+                "${info.versionName} (${if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()})"
             }.getOrDefault("")
         }
         val titles = listOf(R.string.ab_tab_info, R.string.ab_tab_features, R.string.ab_tab_news, R.string.ab_tab_privacy)

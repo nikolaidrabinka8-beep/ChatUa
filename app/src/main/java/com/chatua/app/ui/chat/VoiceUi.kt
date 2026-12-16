@@ -60,7 +60,8 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
     val room by remember(remote) { voice.room(remote) }.collectAsState(initial = emptyList())
     val st by voice.state.collectAsState()
     val inHere = st?.chatRemoteId == remote
-    val me = (context.applicationContext as ChatUaApp).container.backend.user.value?.uid
+    val meUser by (context.applicationContext as ChatUaApp).container.backend.user.collectAsState()
+    val me = meUser?.uid
     val roomNow by androidx.compose.runtime.rememberUpdatedState(room)
     val join = {
         val first = roomNow.isEmpty()

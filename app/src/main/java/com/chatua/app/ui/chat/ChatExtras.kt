@@ -169,9 +169,11 @@ fun GifView(path: String, modifier: Modifier = Modifier) {
         factory = { ctx -> ImageView(ctx).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } },
         update = { view ->
             view.setImageDrawable(drawable)
-            (drawable as? AnimatedImageDrawable)?.let {
-                it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                it.start()
+            if (Build.VERSION.SDK_INT >= 28) {
+                (drawable as? AnimatedImageDrawable)?.let {
+                    it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    it.start()
+                }
             }
         },
         modifier = modifier,

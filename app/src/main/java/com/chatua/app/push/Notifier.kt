@@ -56,7 +56,8 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(tap)
             .build()
-        NotificationManagerCompat.from(base).notify(chatRemoteId.hashCode(), notification)
+        // Без разрешения на уведомления (Android 13+) notify бросает SecurityException.
+        runCatching { NotificationManagerCompat.from(base).notify(chatRemoteId.hashCode(), notification) }
     }
 
     fun cancelChat(context: Context, chatRemoteId: String) {
