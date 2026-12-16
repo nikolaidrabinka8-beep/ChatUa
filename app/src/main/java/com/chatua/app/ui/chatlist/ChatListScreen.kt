@@ -92,6 +92,7 @@ fun ChatListScreen(
     val hits by vm.hits.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     var folderDialog by remember { mutableStateOf(false) }
+    var rulesFor by remember { mutableStateOf<Long?>(null) }
     var folderPickFor by remember { mutableStateOf<ChatEntity?>(null) }
 
     var searching by remember { mutableStateOf(false) }
@@ -166,6 +167,7 @@ fun ChatListScreen(
             onSelect = { vm.filter.value = it },
             onAdd = { folderDialog = true },
             onDeleteFolder = { vm.deleteFolder(it) },
+            onEditRules = { rulesFor = it },
         )
         Box(Modifier.weight(1f)) {
         if (chats.isEmpty() && hits.isEmpty()) {
@@ -270,7 +272,11 @@ fun ChatListScreen(
       }
     }
 
-    if (folderDialog) NewFolderDialog(onDismiss = { folderDialog = false }, onCreate = { vm.addFolder(it); folderDialog = false })
+    if (folderDialog) NewFolderDialog(onDismiss = { folderDialog = false }, onCreate = { n, r -> vm.addFolder(n, r); folderDialog = false })
+    rulesFor?.let { fid ->
+        val cur = folders.firstOrNull { it.id == fid }?.rules ?: 0
+        RulesDialog(cur, onDismiss = { rulesFor = null }, onSave = { vm.setFolderRules(fid, it); rulesFor = null })
+    }
     folderPickFor?.let { target ->
         FolderPickDialog(chat = target, folders = folders, onToggle = { f, inside -> vm.setInFolder(f, target, inside) }, onDismiss = { folderPickFor = null })
     }
@@ -451,6 +457,7 @@ private fun FilterRow(
     onSelect: (Long) -> Unit,
     onAdd: () -> Unit,
     onDeleteFolder: (Long) -> Unit,
+    onEditRules: (Long) -> Unit,
 ) {
     val colors = LocalChatColors.current
     var menuFor by remember { mutableStateOf<Long?>(null) }
@@ -472,6 +479,10 @@ private fun FilterRow(
                 }
                 DropdownMenu(expanded = menuFor == id, onDismissRequest = { menuFor = null }) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.fr_rules)) },
+                        onClick = { menuFor = null; onEditRules(id) },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.org_folder_delete)) },
                         onClick = { menuFor = null; onDeleteFolder(id) },
                     )
@@ -488,20 +499,52 @@ private fun FilterRow(
 }
 
 @Composable
-private fun NewFolderDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+private fun RuleChecks(rules: Int, onChange: (Int) -> Unit) {
+    @Composable
+    fun Row2(bit: Int, label: Int) {
+        Row(Modifier.fillMaxWidth().clickable { onChange(rules xor bit) }, verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(checked = (rules and bit) != 0, onCheckedChange = { onChange(rules xor bit) })
+            Text(stringResource(label))
+        }
+    }
+    Row2(com.chatua.app.data.Folder.RULE_CONTACTS, R.string.fr_contacts)
+    Row2(com.chatua.app.data.Folder.RULE_GROUPS, R.string.fr_groups)
+    Row2(com.chatua.app.data.Folder.RULE_CHANNELS, R.string.fr_channels)
+    Row2(com.chatua.app.data.Folder.RULE_UNREAD, R.string.fr_unread)
+}
+
+@Composable
+private fun RulesDialog(rules: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var r by remember { mutableStateOf(rules) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.fr_rules)) },
+        text = { Column { Text(stringResource(R.string.fr_hint)); RuleChecks(r) { r = it } } },
+        confirmButton = { TextButton(onClick = { onSave(r) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun NewFolderDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
     var name by remember { mutableStateOf("") }
+    var rules by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.org_folder_new)) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(24) },
-                singleLine = true,
-                label = { Text(stringResource(R.string.org_folder_name)) },
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(24) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.org_folder_name)) },
+                )
+                Text(stringResource(R.string.fr_hint), modifier = Modifier.padding(top = 12.dp))
+                RuleChecks(rules) { rules = it }
+            }
         },
-        confirmButton = { TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
+        confirmButton = { TextButton(onClick = { onCreate(name, rules) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

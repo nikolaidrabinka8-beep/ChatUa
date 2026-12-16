@@ -103,7 +103,7 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     fun cancelScheduled(id: Long) = prefs.cancelScheduled(id)
     val scheduled = prefs.scheduled.map { list -> list.filter { it.chatId == chatId } }
 
-    fun sendPicked(uri: android.net.Uri, type: Int, onError: (String) -> Unit) {
+    fun sendPicked(uri: android.net.Uri, type: Int, onError: (String) -> Unit, once: Boolean = false) {
         val ctx = getApplication<android.app.Application>()
         viewModelScope.launch {
             if (type != MediaType.IMAGE) {
@@ -122,7 +122,8 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                 onError(ctx.getString(com.chatua.app.R.string.fl_too_big))
                 return@launch
             }
-            repo.sendFile(chatId, type, picked.bytes, picked.name)?.let(onError)
+            val outName = if (once && type != MediaType.FILE) "once|" + picked.name else picked.name
+            repo.sendFile(chatId, type, picked.bytes, outName)?.let(onError)
         }
     }
 

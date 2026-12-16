@@ -752,12 +752,22 @@ fun AttachDialog(
     onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit, onFile: () -> Unit,
     rich: Boolean = false, onPoll: () -> Unit = {}, onLocation: () -> Unit = {}, onContact: () -> Unit = {},
     onDictate: () -> Unit = {},
+    once: Boolean = false, onOnce: () -> Unit = {},
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fl_attach)) },
         text = {
             Column {
+                if (rich) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.clickable(onClick = onOnce).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = once, onCheckedChange = { onOnce() })
+                        Text("🔥 " + stringResource(R.string.once_toggle))
+                    }
+                }
                 androidx.compose.material3.TextButton(onClick = onPhoto) { Text("📷  " + stringResource(R.string.fl_photo)) }
                 androidx.compose.material3.TextButton(onClick = onVideo) { Text("🎬  " + stringResource(R.string.fl_video)) }
                 androidx.compose.material3.TextButton(onClick = onFile) { Text("📎  " + stringResource(R.string.fl_file)) }

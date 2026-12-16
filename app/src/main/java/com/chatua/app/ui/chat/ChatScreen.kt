@@ -243,11 +243,14 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
             },
         )
     }
+    var onceMode by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.sendPicked(uri, MediaType.IMAGE, showError)
+        if (uri != null) vm.sendPicked(uri, MediaType.IMAGE, showError, onceMode)
+        onceMode = false
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.sendPicked(uri, MediaType.VIDEO_FILE, showError)
+        if (uri != null) vm.sendPicked(uri, MediaType.VIDEO_FILE, showError, onceMode)
+        onceMode = false
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.sendPicked(uri, MediaType.FILE, showError)
@@ -317,6 +320,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
             onVideo = { showAttach = false; videoPicker.launch("video/*") },
             onFile = { showAttach = false; filePicker.launch("*/*") },
             rich = chat?.remoteId != null,
+            once = onceMode,
+            onOnce = { onceMode = !onceMode },
             onPoll = { showAttach = false; pollDialog = true },
             onLocation = {
                 showAttach = false
@@ -1041,7 +1046,8 @@ private fun MessageBubble(
                             } else Text(message.text, fontSize = 16.sp, color = textColor)
                         }
                         MediaType.IMAGE, MediaType.VIDEO_FILE, MediaType.FILE ->
-                            com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, progress, onDownload)
+                            if (com.chatua.app.ui.chat.isOnce(message)) com.chatua.app.ui.chat.OnceContent(message, textColor, quoteColor, progress, onDownload)
+                            else com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, progress, onDownload)
                         MediaType.POLL -> com.chatua.app.ui.chat.PollContent(message, myUid, textColor, quoteColor, onReact)
                         MediaType.LOCATION -> com.chatua.app.ui.chat.LocationContent(message, textColor, quoteColor)
                         MediaType.CONTACT -> com.chatua.app.ui.chat.ContactContent(message, textColor, quoteColor, onOpenUser)

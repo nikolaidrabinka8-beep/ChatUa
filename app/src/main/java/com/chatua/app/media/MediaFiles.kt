@@ -42,7 +42,7 @@ fun mediaLabel(type: Int, durationMs: Long): String {
 }
 
 /** Подпись фото, видео и файлов для списка чатов; не зависит от языка. */
-fun fileLabel(type: Int, name: String): String = when (type) {
+fun fileLabel(type: Int, name: String): String = if (name.startsWith("once|")) "🔥" else when (type) {
     MediaType.IMAGE -> "📷"
     MediaType.VIDEO_FILE -> "🎬 " + name.take(40)
     else -> "📎 " + name.take(40)

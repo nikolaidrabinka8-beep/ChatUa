@@ -463,4 +463,15 @@
     <string name="cn_preview_hint">Якщо вимкнено — лише «Нове повідомлення»</string>
     <string name="dict_title">Диктувати текст</string>
     <string name="dict_unavailable">На цьому телефоні немає служби розпізнавання мови</string>
+    <string name="fr_rules">Правила папки</string>
+    <string name="fr_hint">Автоматично додавати чати:</string>
+    <string name="fr_contacts">Особисті</string>
+    <string name="fr_groups">Групи</string>
+    <string name="fr_channels">Канали</string>
+    <string name="fr_unread">З непрочитаними</string>
+    <string name="once_toggle">Одноразовий перегляд</string>
+    <string name="once_viewed">Переглянуто</string>
+    <string name="once_sent">Одноразове медіа надіслано</string>
+    <string name="once_open">Відкрити (лише раз)</string>
+    <string name="once_hint">Після закриття воно зникне</string>
 </resources>

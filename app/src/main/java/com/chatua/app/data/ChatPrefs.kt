@@ -7,7 +7,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Folder(val id: Long, val name: String, val chatIds: Set<Long>)
+data class Folder(val id: Long, val name: String, val chatIds: Set<Long>, val rules: Int = 0) {
+    /** Подходит ли чат под правила папки (типы чатов и непрочитанные). */
+    fun matches(chat: ChatEntity): Boolean {
+        if (chat.id in chatIds) return true
+        if (rules == 0) return false
+        val type = when (chat.kind) {
+            ChatKind.GROUP -> RULE_GROUPS
+            ChatKind.CHANNEL, ChatKind.BROADCAST -> RULE_CHANNELS
+            else -> RULE_CONTACTS
+        }
+        return (rules and type) != 0 || ((rules and RULE_UNREAD) != 0 && chat.unread > 0)
+    }
+
+    companion object {
+        const val RULE_CONTACTS = 1
+        const val RULE_GROUPS = 2
+        const val RULE_CHANNELS = 4
+        const val RULE_UNREAD = 8
+    }
+}
 data class Scheduled(val id: Long, val chatId: Long, val text: String, val at: Long)
 
 /**
@@ -62,6 +81,19 @@ class ChatPrefs(context: Context) {
         _archived.value = next
     }
 
+    // ---------- Одноразовые медиа: уже просмотренные ----------
+    private var viewedOnce: Set<String> = prefs.getString("viewedOnce", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+    private val _viewedTick = MutableStateFlow(0)
+    val viewedTick: StateFlow<Int> = _viewedTick.asStateFlow()
+
+    fun markViewed(remoteId: String) {
+        viewedOnce = viewedOnce + remoteId
+        prefs.edit().putString("viewedOnce", viewedOnce.joinToString(",")).apply()
+        _viewedTick.value++
+    }
+
+    fun isViewed(remoteId: String?) = remoteId != null && remoteId in viewedOnce
+
     // ---------- Удалено «у себя» ----------
     private var hidden: Set<String> = prefs.getString("hidden", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
 
@@ -77,7 +109,7 @@ class ChatPrefs(context: Context) {
         val arr = JSONArray(prefs.getString("folders", "[]"))
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            Folder(o.getLong("id"), o.getString("name"), o.optString("chats").split(",").mapNotNull { it.toLongOrNull() }.toSet())
+            Folder(o.getLong("id"), o.getString("name"), o.optString("chats").split(",").mapNotNull { it.toLongOrNull() }.toSet(), o.optInt("rules", 0))
         }
     }.getOrDefault(emptyList())
 
@@ -86,16 +118,18 @@ class ChatPrefs(context: Context) {
 
     private fun saveFolders(list: List<Folder>) {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("chats", it.chatIds.joinToString(","))) }
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("chats", it.chatIds.joinToString(",")).put("rules", it.rules)) }
         prefs.edit().putString("folders", arr.toString()).apply()
         _folders.value = list
     }
 
-    fun addFolder(name: String) {
+    fun addFolder(name: String, rules: Int = 0) {
         val n = name.trim().take(24)
         if (n.isEmpty()) return
-        saveFolders(_folders.value + Folder(System.currentTimeMillis(), n, emptySet()))
+        saveFolders(_folders.value + Folder(System.currentTimeMillis(), n, emptySet(), rules))
     }
+
+    fun setFolderRules(id: Long, rules: Int) = saveFolders(_folders.value.map { if (it.id == id) it.copy(rules = rules) else it })
 
     fun deleteFolder(id: Long) = saveFolders(_folders.value.filter { it.id != id })
 

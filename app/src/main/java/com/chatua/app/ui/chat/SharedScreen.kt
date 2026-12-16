@@ -65,7 +65,7 @@ fun SharedScreen(chatId: Long, onBack: () -> Unit, onJump: (Long) -> Unit) {
     val colors = LocalChatColors.current
     var tab by remember { mutableIntStateOf(0) }
 
-    val media = all.filter { (it.mediaType == MediaType.IMAGE || it.mediaType == MediaType.GIF) && it.mediaPath != null }.reversed()
+    val media = all.filter { (it.mediaType == MediaType.IMAGE || it.mediaType == MediaType.GIF) && it.mediaPath != null && !isOnce(it) }.reversed()
     val files = all.filter { it.mediaType == MediaType.FILE || it.mediaType == MediaType.VIDEO_FILE }.reversed()
     val links = all.filter { it.mediaType == MediaType.TEXT && Markup.firstUrl(it.text) != null }.reversed()
 

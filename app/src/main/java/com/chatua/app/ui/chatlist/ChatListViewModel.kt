@@ -63,8 +63,8 @@ class ChatListViewModel(app: Application) : AndroidViewModel(app) {
             0L -> list.filter { it.id !in arch }
             -1L -> list.filter { it.id in arch }
             else -> {
-                val ids = folders.firstOrNull { it.id == f }?.chatIds.orEmpty()
-                list.filter { it.id in ids && it.id !in arch }
+                val folder = folders.firstOrNull { it.id == f }
+                list.filter { folder != null && folder.matches(it) && it.id !in arch }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -76,7 +76,8 @@ class ChatListViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleMute(chat: ChatEntity) = prefs.toggleMute(chat.id)
     fun toggleArchive(chat: ChatEntity) = prefs.toggleArchive(chat.id)
-    fun addFolder(name: String) = prefs.addFolder(name)
+    fun addFolder(name: String, rules: Int = 0) = prefs.addFolder(name, rules)
+    fun setFolderRules(id: Long, rules: Int) = prefs.setFolderRules(id, rules)
     fun deleteFolder(id: Long) {
         if (filter.value == id) filter.value = 0L
         prefs.deleteFolder(id)

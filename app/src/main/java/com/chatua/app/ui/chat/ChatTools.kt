@@ -1,6 +1,11 @@
 package com.chatua.app.ui.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,6 +133,88 @@ fun MentionBar(members: List<GroupMember>, query: String, myUid: String?, onPick
                     Text(m.name, fontSize = 14.sp, maxLines = 1)
                     Text("@${m.username}", fontSize = 12.sp, color = LocalChatColors.current.accentText)
                 }
+            }
+        }
+    }
+}
+
+const val ONCE_PREFIX = "once|"
+
+fun isOnce(m: com.chatua.app.data.MessageEntity) =
+    (m.mediaType == com.chatua.app.data.MediaType.IMAGE || m.mediaType == com.chatua.app.data.MediaType.VIDEO_FILE) &&
+        m.fileName?.startsWith(ONCE_PREFIX) == true
+
+/** Одноразовое фото или видео: открывается один раз (без скриншотов), после закрытия файл удаляется. */
+@Composable
+fun OnceContent(
+    message: com.chatua.app.data.MessageEntity,
+    textColor: androidx.compose.ui.graphics.Color,
+    accent: androidx.compose.ui.graphics.Color,
+    progress: Int?,
+    onDownload: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
+    val tick by prefs.viewedTick.collectAsStateWithLifecycle()
+    val viewed = remember(tick, message.remoteId) { prefs.isViewed(message.remoteId) }
+    var open by remember { mutableStateOf(false) }
+    val path = message.mediaPath?.takeIf { java.io.File(it).exists() }
+    val clean = message.copy(fileName = message.fileName?.removePrefix(ONCE_PREFIX))
+    when {
+        viewed -> Text("🔥 " + stringResource(R.string.once_viewed), color = textColor.copy(alpha = 0.7f), fontSize = 15.sp)
+        message.isOutgoing -> Text("🔥 " + stringResource(R.string.once_sent), color = textColor.copy(alpha = 0.8f), fontSize = 15.sp)
+        path == null -> FileContent(clean, textColor, accent, progress, onDownload)
+        else -> Text(
+            "🔥 " + stringResource(R.string.once_open),
+            color = accent, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            modifier = Modifier.clickable { open = true }.padding(vertical = 8.dp),
+        )
+    }
+    if (open && path != null) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {
+                open = false
+                message.remoteId?.let { prefs.markViewed(it) }
+                runCatching { java.io.File(path).delete() }
+            },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                    ?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (message.mediaType == com.chatua.app.data.MediaType.VIDEO_FILE) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx ->
+                            android.widget.VideoView(ctx).apply {
+                                setVideoPath(path)
+                                setMediaController(android.widget.MediaController(ctx).also { it.setAnchorView(this) })
+                                setOnPreparedListener { start() }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    val bmp = remember(path) { android.graphics.BitmapFactory.decodeFile(path) }
+                    if (bmp != null) {
+                        androidx.compose.foundation.Image(
+                            bmp.asImageBitmap(), null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.once_hint),
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp),
+                )
             }
         }
     }
