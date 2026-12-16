@@ -807,6 +807,67 @@ class FirebaseBackend(
     /** Применить смену настройки «Статус в сети» сразу, не дожидаясь следующего пульса. */
     fun refreshPresence() = setPresence(true)
 
+    /** Профиль любого пользователя в реальном времени (имя, @username, о себе, статус). */
+    fun observeUser(uid: String): Flow<UserCard> = callbackFlow {
+        if (!isConfigured) {
+            trySend(UserCard(loaded = true))
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = requireDb().collection("users").document(uid).addSnapshotListener { snapshot, _ ->
+            if (snapshot == null) return@addSnapshotListener
+            val remoteV = snapshot.getLong("photoV") ?: 0L
+            if (remoteV != (knownPhotoV[uid] ?: remoteV)) fetchAvatar(uid, force = true)
+            trySend(
+                UserCard(
+                    name = snapshot.getString("name").orEmpty(),
+                    username = snapshot.getString("username").orEmpty(),
+                    bio = snapshot.getString("bio").orEmpty(),
+                    online = snapshot.getBoolean("online") ?: false,
+                    lastSeen = snapshot.getTimestamp("lastSeen", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        ?.toDate()?.time ?: 0L,
+                    loaded = true,
+                ),
+            )
+        }
+        awaitClose { reg.remove() }
+    }
+
+    /** Находит или создаёт личный чат с человеком и возвращает его локальный id (null — не вышло). */
+    suspend fun openDirect(peerUid: String, peerName: String): Long? {
+        val me = _user.value ?: return null
+        if (peerUid == me.uid) return null
+        dao.getChatByPeer(peerUid)?.let { return it.id }
+        return try {
+            val members = listOf(me.uid, peerUid).sorted()
+            val remote = members.joinToString("_")
+            withTimeout(15_000) {
+                requireDb().collection("chats").document(remote).set(
+                    mapOf(
+                        "members" to members,
+                        "memberNames" to mapOf(
+                            me.uid to me.name,
+                            peerUid to peerName.ifBlank { s(R.string.default_user) },
+                        ),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    ),
+                    SetOptions.merge(),
+                ).await()
+                // Слушатель чатов зеркалирует документ в Room — ждём появления.
+                var found: ChatEntity? = null
+                var tries = 0
+                while (found == null && tries < 40) {
+                    found = dao.getChatByRemoteId(remote)
+                    if (found == null) kotlinx.coroutines.delay(250)
+                    tries++
+                }
+                found?.id
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Живые данные о собеседнике: профиль, присутствие и набор текста. */
     fun observePeer(chat: ChatEntity): Flow<PeerInfo> = callbackFlow {
         val peerUid = chat.peerUid

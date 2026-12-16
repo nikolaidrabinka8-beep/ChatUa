@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
                             ChatScreen(
                                 onBack = { nav.popBackStack() },
                                 onOpenInfo = { id -> nav.navigate("info/$id") },
+                                onOpenUser = { uid, id, name -> nav.navigate("user/$uid/$id?name=${android.net.Uri.encode(name)}") },
                             )
                         }
                         composable(
@@ -241,6 +242,26 @@ class MainActivity : ComponentActivity() {
                             GroupInfoScreen(
                                 onBack = { nav.popBackStack() },
                                 onLeft = { nav.popBackStack("home", false) },
+                                onOpenUser = { uid, name -> nav.navigate("user/$uid/0?name=${android.net.Uri.encode(name)}") },
+                            )
+                        }
+                        composable(
+                            route = "user/{uid}/{chatId}?name={name}",
+                            arguments = listOf(
+                                navArgument("uid") { type = NavType.StringType },
+                                navArgument("chatId") { type = NavType.LongType },
+                                navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                            ),
+                        ) { entry ->
+                            com.chatua.app.ui.profile.UserProfileScreen(
+                                uid = entry.arguments?.getString("uid").orEmpty(),
+                                chatId = entry.arguments?.getLong("chatId") ?: 0L,
+                                fallbackName = entry.arguments?.getString("name").orEmpty(),
+                                onBack = { nav.popBackStack() },
+                                onOpenChat = { id ->
+                                    if ((entry.arguments?.getLong("chatId") ?: 0L) > 0L) nav.popBackStack()
+                                    else nav.navigate("chat/$id") { popUpTo("home") }
+                                },
                             )
                         }
                         composable("blocked") {

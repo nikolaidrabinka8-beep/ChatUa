@@ -87,7 +87,7 @@ private sealed interface Dlg {
 
 /** Информация о группе или канале: состав, роли, права, настройки и выход. */
 @Composable
-fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewModel = viewModel()) {
+fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, onOpenUser: (String, String) -> Unit = { _, _ -> }, vm: GroupInfoViewModel = viewModel()) {
     val chat by vm.chat.collectAsStateWithLifecycle()
     val info by vm.info.collectAsStateWithLifecycle()
     val contacts by vm.contacts.collectAsStateWithLifecycle()
@@ -252,7 +252,9 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, vm: GroupInfoViewMod
                                 (c.isOwner || m.role == 0)
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .clickable(enabled = manageable) { dialog = Dlg.Member(m) }
+                                    .clickable(enabled = manageable || m.uid != vm.myUid) {
+                                        if (manageable) dialog = Dlg.Member(m) else onOpenUser(m.uid, m.name)
+                                    }
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

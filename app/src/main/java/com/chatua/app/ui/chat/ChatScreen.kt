@@ -152,7 +152,7 @@ private fun statusLine(context: Context, status: PeerStatus): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: (String, Long, String) -> Unit = { _, _, _ -> }, vm: ChatViewModel = viewModel()) {
     val chat by vm.chat.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val botTyping by vm.isTyping.collectAsStateWithLifecycle()
@@ -445,7 +445,12 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = if (groupLike && current != null) Modifier.clickable { onOpenInfo(current.id) } else Modifier,
+                        modifier = when {
+                            groupLike && current != null -> Modifier.clickable { onOpenInfo(current.id) }
+                            current != null && current.kind == ChatKind.CONTACT && cloud && !current.peerUid.isNullOrBlank() ->
+                                Modifier.clickable { onOpenUser(current.peerUid.orEmpty(), current.id, current.title) }
+                            else -> Modifier
+                        },
                     ) {
                         if (current != null) {
                             Avatar(current.title, current.id, current.kind, size = 40.dp, uid = current.peerUid)

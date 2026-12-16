@@ -412,4 +412,18 @@
     <string name="vc_speaker">Динамік</string>
     <string name="vc_you">ви</string>
     <string name="vc_muted">без звуку</string>
+    <string name="up_title">Профіль</string>
+    <string name="up_write">Написати</string>
+    <string name="up_call">Дзвінок</string>
+    <string name="up_mute">Без звуку</string>
+    <string name="up_unmute">Зі звуком</string>
+    <string name="up_block">Блок</string>
+    <string name="up_unblock">Розблок.</string>
+    <string name="up_username">Ім’я користувача</string>
+    <string name="up_bio">Про себе</string>
+    <string name="up_no_bio">Не вказано</string>
+    <string name="up_copied">Скопійовано</string>
+    <string name="up_share">Поділитися</string>
+    <string name="up_open_fail">Не вдалося відкрити чат</string>
+    <string name="up_blocked_note">Ви заблокували цього користувача</string>
 </resources>
