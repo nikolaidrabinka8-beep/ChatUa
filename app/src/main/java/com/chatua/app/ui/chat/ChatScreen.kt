@@ -564,7 +564,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, vm: ChatView
                 com.chatua.app.ui.chat.VoiceDialog(
                     chat = current,
                     onDismiss = { voiceDialog = false },
-                    onStarted = { vm.send(context.getString(R.string.vc_started), null) },
+                    onStarted = { if (current.canPost()) vm.send(context.getString(R.string.vc_started), null) },
                 )
             }
             val pinnedId = current?.pinnedRemoteId

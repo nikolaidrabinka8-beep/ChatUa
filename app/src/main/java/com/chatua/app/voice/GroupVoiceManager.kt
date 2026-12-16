@@ -68,6 +68,13 @@ class GroupVoiceManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ui = Handler(Looper.getMainLooper())
 
+    init {
+        // Обычный звонок 1:1 забирает микрофон и аудио-режим: из голосового чата выходим.
+        scope.launch {
+            calls.state.collect { if (it.phase != CallPhase.IDLE && _state.value != null) ui.post { leave() } }
+        }
+    }
+
     private val _state = MutableStateFlow<VoiceState?>(null)
     val state: StateFlow<VoiceState?> = _state.asStateFlow()
 
@@ -88,7 +95,7 @@ class GroupVoiceManager(
     }
 
     private val peers = HashMap<String, Peer>()
-    private val early = HashMap<String, MutableList<IceCandidate>>()
+    private val early = java.util.concurrent.ConcurrentHashMap<String, MutableList<IceCandidate>>()
     private var audioTrack: AudioTrack? = null
     private var audioSource: org.webrtc.AudioSource? = null
     private var signalsReg: ListenerRegistration? = null
@@ -250,6 +257,12 @@ class GroupVoiceManager(
                 val d = change.document
                 val from = d.getString("from") ?: return@forEach
                 val kind = d.getString("kind") ?: return@forEach
+                val sentAt = d.getTimestamp("ts", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+                if (sentAt != null && System.currentTimeMillis() - sentAt > SIGNAL_TTL_MS) {
+                    // Сигнал из прошлой сессии: выбрасываем.
+                    runCatching { d.reference.delete() }
+                    return@forEach
+                }
                 scope.launch {
                     try {
                         when (kind) {
@@ -267,7 +280,7 @@ class GroupVoiceManager(
                                 val p = synchronized(peers) { peers[from] }
                                 if (p != null && p.remoteSet) p.pc.addIceCandidate(c)
                                 else if (p != null) synchronized(p.pending) { p.pending += c }
-                                else early.getOrPut(from) { mutableListOf() }.add(c)
+                                else early.getOrPut(from) { java.util.Collections.synchronizedList(mutableListOf()) }.add(c)
                             }
                         }
                     } catch (e: Exception) {
@@ -353,6 +366,7 @@ class GroupVoiceManager(
     private companion object {
         const val MAX_PEOPLE = 6
         const val STALE_MS = 90_000L
+        const val SIGNAL_TTL_MS = 60_000L
     }
 }
 

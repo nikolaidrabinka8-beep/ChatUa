@@ -61,10 +61,11 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
     val st by voice.state.collectAsState()
     val inHere = st?.chatRemoteId == remote
     val me = (context.applicationContext as ChatUaApp).container.backend.user.value?.uid
-    val wasEmpty = remember { room.isEmpty() }
+    val roomNow by androidx.compose.runtime.rememberUpdatedState(room)
     val join = {
+        val first = roomNow.isEmpty()
         voice.join(chat)
-        if (room.isEmpty()) onStarted()
+        if (first) onStarted()
     }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -76,8 +77,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
         title = { Text(stringResource(R.string.vc_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val list = if (inHere) room else room
-                list.forEach {
+                room.forEach {
                     Text(
                         (if (it.uid == me) it.name + " (" + stringResource(R.string.vc_you) + ")" else it.name) +
                             (if (it.muted) " · " + stringResource(R.string.vc_muted) else ""),
@@ -107,7 +107,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                         pending = join
                         perm.launch(Manifest.permission.RECORD_AUDIO)
                     }
-                }) { Text(stringResource(if (wasEmpty) R.string.vc_start else R.string.vc_join)) }
+                }) { Text(stringResource(if (room.isEmpty()) R.string.vc_start else R.string.vc_join)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.back)) } },
