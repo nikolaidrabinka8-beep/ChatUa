@@ -29,6 +29,10 @@ object MediaType {
     const val IMAGE_STICKER = 8
     /** Анимированный стикер из каталога (GIF с прозрачностью). */
     const val GIF_STICKER = 9
+    /** Опрос, геопозиция, контакт: данные в fileName, голоса опроса — в reactions. */
+    const val POLL = 10
+    const val LOCATION = 11
+    const val CONTACT = 12
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

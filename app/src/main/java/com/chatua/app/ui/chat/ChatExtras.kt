@@ -748,7 +748,10 @@ fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, ac
 
 /** Выбор, что прикрепить: фото, видео или файл. */
 @Composable
-fun AttachDialog(onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit, onFile: () -> Unit) {
+fun AttachDialog(
+    onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit, onFile: () -> Unit,
+    rich: Boolean = false, onPoll: () -> Unit = {}, onLocation: () -> Unit = {}, onContact: () -> Unit = {},
+) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fl_attach)) },
@@ -757,6 +760,11 @@ fun AttachDialog(onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit
                 androidx.compose.material3.TextButton(onClick = onPhoto) { Text("📷  " + stringResource(R.string.fl_photo)) }
                 androidx.compose.material3.TextButton(onClick = onVideo) { Text("🎬  " + stringResource(R.string.fl_video)) }
                 androidx.compose.material3.TextButton(onClick = onFile) { Text("📎  " + stringResource(R.string.fl_file)) }
+                if (rich) {
+                    androidx.compose.material3.TextButton(onClick = onPoll) { Text("📊  " + stringResource(R.string.poll_new)) }
+                    androidx.compose.material3.TextButton(onClick = onLocation) { Text("📍  " + stringResource(R.string.loc_title)) }
+                    androidx.compose.material3.TextButton(onClick = onContact) { Text("👤  " + stringResource(R.string.contact_title)) }
+                }
             }
         },
         confirmButton = {},

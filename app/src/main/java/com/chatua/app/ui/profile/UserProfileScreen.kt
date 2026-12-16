@@ -72,6 +72,7 @@ fun UserProfileScreen(
     fallbackName: String,
     onBack: () -> Unit,
     onOpenChat: (Long) -> Unit,
+    onOpenShared: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as ChatUaApp).container
@@ -87,6 +88,7 @@ fun UserProfileScreen(
     val isMe = backend.myUid == uid
     val name = card.name.ifBlank { fallbackName.ifBlank { stringResource(R.string.default_user) } }
     var busy by remember { mutableStateOf(false) }
+    var zoom by remember { mutableStateOf(false) }
 
     var pendingCall by remember { mutableStateOf<(() -> Unit)?>(null) }
     val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -111,7 +113,9 @@ fun UserProfileScreen(
                     modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 24.dp, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Avatar(title = name, seed = uid.hashCode().toLong(), kind = ChatKind.CONTACT, size = 120.dp, uid = uid)
+                    Box(Modifier.clickable { zoom = true }) {
+                        Avatar(title = name, seed = uid.hashCode().toLong(), kind = ChatKind.CONTACT, size = 120.dp, uid = uid)
+                    }
                     Text(
                         name,
                         fontSize = 26.sp,
@@ -193,6 +197,14 @@ fun UserProfileScreen(
                     value = card.bio.ifBlank { stringResource(R.string.up_no_bio) },
                     label = stringResource(R.string.up_bio),
                 )
+                if (chatId > 0) {
+                    HorizontalDivider(color = colors.meta.copy(alpha = 0.12f))
+                    Info(
+                        value = stringResource(R.string.sh_title),
+                        label = stringResource(R.string.sh_subtitle),
+                        onClick = { onOpenShared(chatId) },
+                    )
+                }
                 if (card.username.isNotBlank()) {
                     HorizontalDivider(color = colors.meta.copy(alpha = 0.12f))
                     Info(
@@ -219,6 +231,7 @@ fun UserProfileScreen(
         }
         Spacer(Modifier.navigationBarsPadding().height(24.dp))
     }
+    if (zoom) AvatarZoom(uid, name) { zoom = false }
 }
 
 @Composable

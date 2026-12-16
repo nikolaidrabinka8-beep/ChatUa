@@ -159,7 +159,7 @@ class ChatRepository(
         if (chat.remoteId != null) {
             if (isRaw && path != null && java.io.File(path).exists()) backend.sendFile(chat, m.mediaType, java.io.File(path).readBytes(), m.fileName ?: "file", origin)
             else if (isFile && java.io.File(path!!).exists()) backend.sendMedia(chat, m.mediaType, java.io.File(path), m.durationMs, origin)
-            else if (!isFile) backend.sendMessage(chat, m.text, null, m.mediaType, origin)
+            else if (!isFile) backend.sendMessage(chat, m.text, null, m.mediaType, origin, m.fileName.takeIf { m.mediaType >= MediaType.POLL })
         } else if (!isFile) {
             send(targetId, m.text, null, m.mediaType)
         }

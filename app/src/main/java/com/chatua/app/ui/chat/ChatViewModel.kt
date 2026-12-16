@@ -138,6 +138,12 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         viewModelScope.launch { repo.send(chatId, emoji, null, MediaType.STICKER) }
     }
 
+    /** Опрос, геопозиция или контакт: [text] — подпись для списка чатов, [payload] — данные. */
+    fun sendRich(type: Int, text: String, payload: String) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.sendMessage(c, text, null, type, null, payload) }
+    }
+
     fun send(text: String, replyTo: MessageEntity?) {
         viewModelScope.launch { repo.send(chatId, text, replyTo?.id) }
     }

@@ -1,0 +1,255 @@
+package com.chatua.app.ui.chat
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Bundle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chatua.app.R
+import com.chatua.app.data.ChatEntity
+import com.chatua.app.data.MessageEntity
+import com.chatua.app.data.Reactions
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.coroutines.resume
+
+/** Опросы, геопозиция и контакты: данные лежат в `fileName` сообщения (JSON или «lat,lon»). */
+object Rich {
+    data class Poll(val question: String, val options: List<String>, val multi: Boolean)
+
+    fun encodePoll(p: Poll): String = JSONObject().apply {
+        put("q", p.question)
+        put("o", JSONArray(p.options))
+        put("m", p.multi)
+    }.toString()
+
+    fun decodePoll(json: String?): Poll? = runCatching {
+        val o = JSONObject(json.orEmpty())
+        val arr = o.getJSONArray("o")
+        Poll(o.getString("q"), (0 until arr.length()).map { arr.getString(it) }, o.optBoolean("m"))
+    }.getOrNull()
+
+    fun encodeContact(uid: String, name: String): String =
+        JSONObject().apply { put("uid", uid); put("name", name) }.toString()
+
+    fun decodeContact(json: String?): Pair<String, String>? = runCatching {
+        val o = JSONObject(json.orEmpty())
+        o.getString("uid") to o.getString("name")
+    }.getOrNull()
+
+    fun decodeLocation(s: String?): Pair<Double, Double>? = runCatching {
+        val p = s.orEmpty().split(",")
+        p[0].trim().toDouble() to p[1].trim().toDouble()
+    }.getOrNull()
+
+    /** Голоса лежат в реакциях: uid → индексы выбранных вариантов через запятую. */
+    fun votes(reactions: String): Map<String, Set<Int>> =
+        Reactions.parse(reactions).mapValues { (_, v) -> v.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet() }
+}
+
+@SuppressLint("MissingPermission")
+suspend fun currentLocation(context: Context): Location? {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+    val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        .filter { System.currentTimeMillis() - it.time < 2 * 60_000 }
+        .maxByOrNull { it.time }
+    if (last != null) return last
+    val live = providers.firstOrNull { it != LocationManager.PASSIVE_PROVIDER } ?: return providers.firstOrNull()?.let {
+        runCatching { lm.getLastKnownLocation(it) }.getOrNull()
+    }
+    return withTimeoutOrNull(15_000) {
+        suspendCancellableCoroutine { c ->
+            val l = object : LocationListener {
+                override fun onLocationChanged(location: Location) { lm.removeUpdates(this); if (c.isActive) c.resume(location) }
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+            runCatching { lm.requestLocationUpdates(live, 0L, 0f, l, android.os.Looper.getMainLooper()) }
+                .onFailure { if (c.isActive) c.resume(null) }
+            c.invokeOnCancellation { runCatching { lm.removeUpdates(l) } }
+        }
+    } ?: providers.firstNotNullOfOrNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+}
+
+@Composable
+fun PollContent(
+    message: MessageEntity,
+    myUid: String?,
+    textColor: Color,
+    accent: Color,
+    onVote: (String?) -> Unit,
+) {
+    val poll = remember(message.fileName) { Rich.decodePoll(message.fileName) }
+    if (poll == null) {
+        Text(message.text, fontSize = 16.sp, color = textColor)
+        return
+    }
+    val votes = Rich.votes(message.reactions)
+    val total = votes.size
+    val mine = myUid?.let { votes[it] }.orEmpty()
+    Column(Modifier.widthIn(min = 220.dp)) {
+        Text("📊 " + poll.question, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+        Text(
+            stringResource(if (poll.multi) R.string.poll_multi else R.string.poll_single),
+            fontSize = 12.sp, color = textColor.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 6.dp),
+        )
+        poll.options.forEachIndexed { i, opt ->
+            val count = votes.values.count { i in it }
+            val frac = if (total == 0) 0f else count.toFloat() / total
+            val picked = i in mine
+            Box(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
+                    .background(textColor.copy(alpha = 0.08f))
+                    .clickable {
+                        val next = if (poll.multi) (if (picked) mine - i else mine + i) else (if (picked) emptySet() else setOf(i))
+                        onVote(if (next.isEmpty()) null else next.sorted().joinToString(","))
+                    },
+            ) {
+                Box(Modifier.fillMaxWidth(frac).height(36.dp).background(accent.copy(alpha = 0.28f)))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (picked) "✔ $opt" else opt, color = textColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("${(frac * 100).toInt()}%", color = textColor.copy(alpha = 0.7f), fontSize = 13.sp)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.poll_votes, total),
+            fontSize = 12.sp, color = textColor.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun LocationContent(message: MessageEntity, textColor: Color, accent: Color) {
+    val context = LocalContext.current
+    val loc = Rich.decodeLocation(message.fileName)
+    Column(
+        Modifier.widthIn(min = 200.dp).clickable(enabled = loc != null) {
+            loc?.let { (lat, lon) ->
+                val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon")
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        },
+    ) {
+        Text("📍 " + stringResource(R.string.loc_title), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+        if (loc != null) {
+            Text("%.5f, %.5f".format(loc.first, loc.second), fontSize = 14.sp, color = textColor.copy(alpha = 0.8f))
+            Text(stringResource(R.string.loc_open), fontSize = 13.sp, color = accent, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+fun ContactContent(message: MessageEntity, textColor: Color, accent: Color, onOpen: (String, String) -> Unit) {
+    val c = Rich.decodeContact(message.fileName)
+    Column(Modifier.widthIn(min = 200.dp).clickable(enabled = c != null) { c?.let { onOpen(it.first, it.second) } }) {
+        Text("👤 " + (c?.second ?: message.text), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+        Text(stringResource(R.string.contact_title), fontSize = 13.sp, color = textColor.copy(alpha = 0.7f))
+        if (c != null) Text(stringResource(R.string.contact_open), fontSize = 13.sp, color = accent, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+fun CreatePollDialog(onDismiss: () -> Unit, onCreate: (Rich.Poll) -> Unit) {
+    var question by remember { mutableStateOf("") }
+    val options = remember { mutableStateListOf("", "") }
+    var multi by remember { mutableStateOf(false) }
+    val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.poll_new)) },
+        text = {
+            Column(Modifier.androidxScroll()) {
+                OutlinedTextField(question, { question = it.take(200) }, label = { Text(stringResource(R.string.poll_question)) }, modifier = Modifier.fillMaxWidth())
+                options.forEachIndexed { i, v ->
+                    OutlinedTextField(
+                        v, { options[i] = it.take(100) },
+                        label = { Text(stringResource(R.string.poll_option, i + 1)) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                }
+                if (options.size < 10) {
+                    TextButton(onClick = { options.add("") }) { Text("+ " + stringResource(R.string.poll_add_option)) }
+                }
+                Row(Modifier.clickable { multi = !multi }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(multi, { multi = it })
+                    Text(stringResource(R.string.poll_multi))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = question.isNotBlank() && filled.size >= 2,
+                onClick = { onCreate(Rich.Poll(question.trim(), filled, multi)) },
+            ) { Text(stringResource(R.string.poll_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Modifier.androidxScroll(): Modifier =
+    this.then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
+
+@Composable
+fun ContactPickDialog(chats: List<ChatEntity>, onDismiss: () -> Unit, onPick: (ChatEntity) -> Unit) {
+    val people = chats.filter { it.kind == com.chatua.app.data.ChatKind.CONTACT && !it.peerUid.isNullOrBlank() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.contact_pick)) },
+        text = {
+            if (people.isEmpty()) Text(stringResource(R.string.contact_none))
+            else Column(Modifier.androidxScroll()) {
+                people.forEach {
+                    Text(
+                        it.title, fontSize = 17.sp,
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(it) }.padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

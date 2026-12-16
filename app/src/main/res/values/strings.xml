@@ -426,4 +426,27 @@
     <string name="up_share">Поділитися</string>
     <string name="up_open_fail">Не вдалося відкрити чат</string>
     <string name="up_blocked_note">Ви заблокували цього користувача</string>
+    <string name="poll_new">Опитування</string>
+    <string name="poll_question">Питання</string>
+    <string name="poll_option">Варіант %1$d</string>
+    <string name="poll_add_option">Додати варіант</string>
+    <string name="poll_multi">Кілька відповідей</string>
+    <string name="poll_single">Одна відповідь</string>
+    <string name="poll_send">Створити</string>
+    <string name="poll_votes">Проголосували: %1$d</string>
+    <string name="loc_title">Геопозиція</string>
+    <string name="loc_open">Відкрити на карті</string>
+    <string name="loc_searching">Визначаю місцезнаходження…</string>
+    <string name="loc_failed">Не вдалося визначити місцезнаходження. Увімкніть GPS.</string>
+    <string name="loc_need_permission">Потрібен дозвіл на геолокацію</string>
+    <string name="contact_title">Контакт</string>
+    <string name="contact_open">Відкрити профіль</string>
+    <string name="contact_pick">Оберіть контакт</string>
+    <string name="contact_none">Поки немає контактів</string>
+    <string name="sh_title">Матеріали чату</string>
+    <string name="sh_subtitle">Фото, файли, посилання</string>
+    <string name="sh_media">Медіа</string>
+    <string name="sh_files">Файли</string>
+    <string name="sh_links">Посилання</string>
+    <string name="sh_empty">Тут поки порожньо</string>
 </resources>

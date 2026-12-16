@@ -152,7 +152,7 @@ private fun statusLine(context: Context, status: PeerStatus): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: (String, Long, String) -> Unit = { _, _, _ -> }, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: (String, Long, String) -> Unit = { _, _, _ -> }, onOpenShared: (Long) -> Unit = {}, vm: ChatViewModel = viewModel()) {
     val chat by vm.chat.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val botTyping by vm.isTyping.collectAsStateWithLifecycle()
@@ -251,12 +251,56 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.sendPicked(uri, MediaType.FILE, showError)
     }
+    var pollDialog by remember { mutableStateOf(false) }
+    var contactDialog by remember { mutableStateOf(false) }
+    var pendingLoc by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) pendingLoc?.invoke() else Toast.makeText(context, R.string.loc_need_permission, Toast.LENGTH_SHORT).show()
+        pendingLoc = null
+    }
+    if (pollDialog) {
+        com.chatua.app.ui.chat.CreatePollDialog(
+            onDismiss = { pollDialog = false },
+            onCreate = { p ->
+                pollDialog = false
+                vm.sendRich(MediaType.POLL, "📊 " + p.question, com.chatua.app.ui.chat.Rich.encodePoll(p))
+            },
+        )
+    }
+    if (contactDialog) {
+        val all by vm.allChats.collectAsStateWithLifecycle(emptyList())
+        com.chatua.app.ui.chat.ContactPickDialog(
+            chats = all,
+            onDismiss = { contactDialog = false },
+            onPick = { c ->
+                contactDialog = false
+                vm.sendRich(MediaType.CONTACT, "👤 " + c.title, com.chatua.app.ui.chat.Rich.encodeContact(c.peerUid.orEmpty(), c.title))
+            },
+        )
+    }
     if (showAttach) {
         com.chatua.app.ui.chat.AttachDialog(
             onDismiss = { showAttach = false },
             onPhoto = { showAttach = false; photoPicker.launch("image/*") },
             onVideo = { showAttach = false; videoPicker.launch("video/*") },
             onFile = { showAttach = false; filePicker.launch("*/*") },
+            rich = chat?.remoteId != null,
+            onPoll = { showAttach = false; pollDialog = true },
+            onLocation = {
+                showAttach = false
+                val go = {
+                    scope.launch {
+                        Toast.makeText(context, R.string.loc_searching, Toast.LENGTH_SHORT).show()
+                        val loc = com.chatua.app.ui.chat.currentLocation(context)
+                        if (loc == null) Toast.makeText(context, R.string.loc_failed, Toast.LENGTH_LONG).show()
+                        else vm.sendRich(MediaType.LOCATION, "📍 " + context.getString(R.string.loc_title), "${loc.latitude},${loc.longitude}")
+                    }
+                    Unit
+                }
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) go()
+                else { pendingLoc = go; locPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+            },
+            onContact = { showAttach = false; contactDialog = true },
         )
     }
     val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -478,6 +522,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.srch_in_chat)) },
                                     onClick = { moreMenu = false; chatSearch = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sh_title)) },
+                                    onClick = { moreMenu = false; onOpenShared(current.id) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.ttl_title)) },
@@ -771,6 +819,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 onForward = { forwardItems = listOf(message) },
                                 myUid = vm.myUid,
                                 onReact = { vm.react(message, it) },
+                                onOpenUser = { uid, name -> onOpenUser(uid, 0L, name) },
                                 progress = p2pProgress[message.remoteId],
                                 onSaveSticker = {
                                     val bmp = message.mediaPath?.let { com.chatua.app.media.StickerLibrary.loadFile(it) }
@@ -833,6 +882,7 @@ private fun MessageBubble(
     onForward: () -> Unit,
     myUid: String?,
     onReact: (String?) -> Unit,
+    onOpenUser: (String, String) -> Unit,
     progress: Int?,
     onSaveSticker: () -> Unit,
     onDownload: () -> Unit,
@@ -936,6 +986,9 @@ private fun MessageBubble(
                         }
                         MediaType.IMAGE, MediaType.VIDEO_FILE, MediaType.FILE ->
                             com.chatua.app.ui.chat.FileContent(message, textColor, quoteColor, progress, onDownload)
+                        MediaType.POLL -> com.chatua.app.ui.chat.PollContent(message, myUid, textColor, quoteColor, onReact)
+                        MediaType.LOCATION -> com.chatua.app.ui.chat.LocationContent(message, textColor, quoteColor)
+                        MediaType.CONTACT -> com.chatua.app.ui.chat.ContactContent(message, textColor, quoteColor, onOpenUser)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath
@@ -961,7 +1014,7 @@ private fun MessageBubble(
                             }
                         }
                     }
-                    com.chatua.app.ui.chat.ReactionChips(
+                    if (message.mediaType != MediaType.POLL) com.chatua.app.ui.chat.ReactionChips(
                         reactions = com.chatua.app.data.Reactions.parse(message.reactions),
                         myUid = myUid,
                         textColor = textColor,

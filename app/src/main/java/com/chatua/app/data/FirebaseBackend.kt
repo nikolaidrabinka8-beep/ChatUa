@@ -680,7 +680,7 @@ class FirebaseBackend(
     val myUid: String? get() = _user.value?.uid
     val myName: String get() = _user.value?.name.orEmpty()
 
-    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT, forwardFrom: String? = null) {
+    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT, forwardFrom: String? = null, payload: String? = null) {
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
@@ -702,6 +702,7 @@ class FirebaseBackend(
                 mediaType = mediaType,
                 senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
                 forwardFrom = forwardFrom,
+                fileName = payload,
             )
         )
         dao.updateLast(chat.id, text, now, 0)
@@ -714,6 +715,7 @@ class FirebaseBackend(
         if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
         if (mediaType != MediaType.TEXT) data["mediaType"] = mediaType
         if (forwardFrom != null) data["forwardFrom"] = forwardFrom
+        if (payload != null) data["fileName"] = payload
         if (reply?.remoteId != null) {
             data["replyToId"] = reply.remoteId
             data["replyAuthor"] = replyAuthor.orEmpty()

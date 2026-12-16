@@ -233,6 +233,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { nav.popBackStack() },
                                 onOpenInfo = { id -> nav.navigate("info/$id") },
                                 onOpenUser = { uid, id, name -> nav.navigate("user/$uid/$id?name=${android.net.Uri.encode(name)}") },
+                                onOpenShared = { id -> nav.navigate("shared/$id") },
                             )
                         }
                         composable(
@@ -243,6 +244,20 @@ class MainActivity : ComponentActivity() {
                                 onBack = { nav.popBackStack() },
                                 onLeft = { nav.popBackStack("home", false) },
                                 onOpenUser = { uid, name -> nav.navigate("user/$uid/0?name=${android.net.Uri.encode(name)}") },
+                            )
+                        }
+                        composable(
+                            route = "shared/{chatId}",
+                            arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
+                        ) { entry ->
+                            val cid = entry.arguments?.getLong("chatId") ?: 0L
+                            com.chatua.app.ui.chat.SharedScreen(
+                                chatId = cid,
+                                onBack = { nav.popBackStack() },
+                                onJump = { mid ->
+                                    container.repository.jumpTo.value = mid
+                                    if (!nav.popBackStack("chat/{chatId}", false)) nav.navigate("chat/$cid") { popUpTo("home") }
+                                },
                             )
                         }
                         composable(
@@ -258,6 +273,7 @@ class MainActivity : ComponentActivity() {
                                 chatId = entry.arguments?.getLong("chatId") ?: 0L,
                                 fallbackName = entry.arguments?.getString("name").orEmpty(),
                                 onBack = { nav.popBackStack() },
+                                onOpenShared = { id -> nav.navigate("shared/$id") },
                                 onOpenChat = { id ->
                                     if ((entry.arguments?.getLong("chatId") ?: 0L) > 0L) nav.popBackStack()
                                     else nav.navigate("chat/$id") { popUpTo("home") }
