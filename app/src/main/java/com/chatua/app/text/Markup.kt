@@ -33,13 +33,16 @@ object Markup {
     /** Текст без знаков разметки — для списка чатов и уведомлений. */
     fun strip(text: String): String = render(text, Color.Unspecified, Color.Unspecified).text
 
+    private val mentionRegex = Regex("@[A-Za-z0-9_]{3,32}")
+
     fun render(text: String, linkColor: Color, codeBackground: Color): AnnotatedString {
         val code = SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)
         val link = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-        return AnnotatedString.Builder().apply { build(this, text, code, link) }.toAnnotatedString()
+        val mention = SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold)
+        return AnnotatedString.Builder().apply { build(this, text, code, link, mention) }.toAnnotatedString()
     }
 
-    private fun build(b: AnnotatedString.Builder, s: String, code: SpanStyle, link: TextLinkStyles) {
+    private fun build(b: AnnotatedString.Builder, s: String, code: SpanStyle, link: TextLinkStyles, mention: SpanStyle) {
         var i = 0
         outer@ while (i < s.length) {
             if (s.startsWith("```", i)) {
@@ -58,6 +61,14 @@ object Markup {
                     continue
                 }
             }
+            if (s[i] == '@' && (i == 0 || !s[i - 1].isLetterOrDigit())) {
+                val m = mentionRegex.find(s, i)
+                if (m != null && m.range.first == i) {
+                    b.withStyle(mention) { append(m.value) }
+                    i += m.value.length
+                    continue
+                }
+            }
             if (s[i] == 'h' || s[i] == 'H' || s[i] == 'w' || s[i] == 'W') {
                 val m = urlRegex.find(s, i)
                 if (m != null && m.range.first == i) {
@@ -73,7 +84,7 @@ object Markup {
                 if (s.startsWith(marker, i)) {
                     val e = s.indexOf(marker, i + 2)
                     if (e > i + 2) {
-                        b.withStyle(style) { build(b, s.substring(i + 2, e), code, link) }
+                        b.withStyle(style) { build(b, s.substring(i + 2, e), code, link, mention) }
                         i = e + 2
                         continue@outer
                     }

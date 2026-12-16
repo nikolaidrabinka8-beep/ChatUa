@@ -601,9 +601,17 @@ class FirebaseBackend(
                 if (incoming && fresh && !isChatOpen(chatId)) {
                     runCatching {
                         val chat = dao.getChat(chatId)
-                        chat?.takeIf { !chatPrefs.isMuted(it.id) }?.remoteId?.let { remote ->
+                        val myName = _profile.value?.username.orEmpty()
+                        val mentioned = myName.isNotBlank() &&
+                            Regex("(?<![A-Za-z0-9_])@" + Regex.escape(myName) + "(?![A-Za-z0-9_])", RegexOption.IGNORE_CASE).containsMatchIn(text)
+                        // Упоминание пробивает «без звука».
+                        chat?.takeIf { !chatPrefs.isMuted(it.id) || mentioned }?.remoteId?.let { remote ->
                             val shown = if (chat.kind == ChatKind.GROUP) "${doc.getString("senderName").orEmpty()}: $text" else text
-                            Notifier.showMessage(context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown))
+                            Notifier.showMessage(
+                                context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown),
+                                silent = chatPrefs.isQuiet(chat.id) && !mentioned,
+                                hidePreview = chatPrefs.isPreviewHidden(chat.id),
+                            )
                         }
                     }
                 }
@@ -680,14 +688,14 @@ class FirebaseBackend(
     val myUid: String? get() = _user.value?.uid
     val myName: String get() = _user.value?.name.orEmpty()
 
-    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT, forwardFrom: String? = null, payload: String? = null) {
+    suspend fun sendMessage(chat: ChatEntity, text: String, reply: MessageEntity? = null, mediaType: Int = MediaType.TEXT, forwardFrom: String? = null, payload: String? = null, replyFragment: String? = null) {
         val me = _user.value ?: return
         val remoteChat = chat.remoteId ?: return
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
         val now = System.currentTimeMillis()
 
         val replyAuthor = reply?.let { if (it.isOutgoing) me.name else (it.senderName ?: chat.title) }
-        val replyText = reply?.text?.take(120)
+        val replyText = (replyFragment?.takeIf { it.isNotBlank() } ?: reply?.text)?.take(160)
 
         dao.insertMessage(
             MessageEntity(

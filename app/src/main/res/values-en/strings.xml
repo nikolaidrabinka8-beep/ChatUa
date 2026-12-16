@@ -445,4 +445,18 @@
     <string name="sh_files">Files</string>
     <string name="sh_links">Links</string>
     <string name="sh_empty">Nothing here yet</string>
+    <string name="frag_title">Reply to a part</string>
+    <string name="frag_hint">Select the part of the text you want to reply to</string>
+    <string name="tr_title">Translate</string>
+    <string name="tr_loading">Translating…</string>
+    <string name="tr_failed">Couldn\'t translate (no network or limit reached)</string>
+    <string name="cn_title">Chat notifications</string>
+    <string name="cn_mute">Mute notifications</string>
+    <string name="cn_mute_hint">@mentions still come through</string>
+    <string name="cn_quiet">Silent</string>
+    <string name="cn_quiet_hint">Show notifications, but quietly</string>
+    <string name="cn_preview">Show message text</string>
+    <string name="cn_preview_hint">When off, only “New message” is shown</string>
+    <string name="dict_title">Dictate text</string>
+    <string name="dict_unavailable">No speech recognition service on this phone</string>
 </resources>

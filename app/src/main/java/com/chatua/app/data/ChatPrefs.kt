@@ -31,6 +31,25 @@ class ChatPrefs(context: Context) {
 
     fun isMuted(chatId: Long) = chatId in _muted.value
 
+    // Тихие уведомления (без звука) и скрытый текст — по чатам.
+    private val _quiet = MutableStateFlow(readSet("quiet"))
+    val quiet: StateFlow<Set<Long>> = _quiet.asStateFlow()
+    private val _hidePreview = MutableStateFlow(readSet("hidePreview"))
+    val hidePreview: StateFlow<Set<Long>> = _hidePreview.asStateFlow()
+
+    fun isQuiet(chatId: Long) = chatId in _quiet.value
+    fun isPreviewHidden(chatId: Long) = chatId in _hidePreview.value
+
+    fun toggleQuiet(chatId: Long) {
+        val next = if (isQuiet(chatId)) _quiet.value - chatId else _quiet.value + chatId
+        writeSet("quiet", next); _quiet.value = next
+    }
+
+    fun togglePreview(chatId: Long) {
+        val next = if (isPreviewHidden(chatId)) _hidePreview.value - chatId else _hidePreview.value + chatId
+        writeSet("hidePreview", next); _hidePreview.value = next
+    }
+
     fun toggleMute(chatId: Long) {
         val next = if (isMuted(chatId)) _muted.value - chatId else _muted.value + chatId
         writeSet("muted", next)

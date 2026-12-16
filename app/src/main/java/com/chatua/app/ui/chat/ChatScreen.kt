@@ -109,6 +109,7 @@ import com.chatua.app.data.can
 import com.chatua.app.data.canPost
 import com.chatua.app.data.canSendMedia
 import com.chatua.app.data.isGroupLike
+import android.content.Intent
 import com.chatua.app.data.MessageEntity
 import com.chatua.app.ui.Avatar
 import com.chatua.app.ui.dayOf
@@ -251,6 +252,37 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.sendPicked(uri, MediaType.FILE, showError)
     }
+    var fragmentTarget by remember { mutableStateOf<MessageEntity?>(null) }
+    var replyFragment by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var translateText by remember { mutableStateOf<String?>(null) }
+    var notifDialog by remember { mutableStateOf(false) }
+    val prefsStore = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
+    val mutedSet by prefsStore.muted.collectAsStateWithLifecycle()
+    val quietSet by prefsStore.quiet.collectAsStateWithLifecycle()
+    val hiddenPreviewSet by prefsStore.hidePreview.collectAsStateWithLifecycle()
+    val appLang by (context.applicationContext as com.chatua.app.ChatUaApp).container.settings.language.collectAsStateWithLifecycle()
+    val dictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val said = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!said.isNullOrBlank()) input = (input.trimEnd() + " " + said).trim()
+    }
+    fragmentTarget?.let { t ->
+        com.chatua.app.ui.chat.FragmentReplyDialog(
+            text = t.text,
+            onDismiss = { fragmentTarget = null },
+            onPick = { frag -> replyTo = t; editing = null; replyFragment = t.id to frag; fragmentTarget = null },
+        )
+    }
+    translateText?.let { t ->
+        com.chatua.app.ui.chat.TranslateDialog(t, appLang.ifBlank { "uk" }.take(2), onDismiss = { translateText = null })
+    }
+    if (notifDialog) {
+        val cid = chat?.id ?: 0L
+        com.chatua.app.ui.chat.ChatNotifDialog(
+            muted = cid in mutedSet, quiet = cid in quietSet, preview = cid !in hiddenPreviewSet,
+            onMute = { prefsStore.toggleMute(cid) }, onQuiet = { prefsStore.toggleQuiet(cid) },
+            onPreview = { prefsStore.togglePreview(cid) }, onDismiss = { notifDialog = false },
+        )
+    }
     var pollDialog by remember { mutableStateOf(false) }
     var contactDialog by remember { mutableStateOf(false) }
     var pendingLoc by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -301,6 +333,13 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                 else { pendingLoc = go; locPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
             },
             onContact = { showAttach = false; contactDialog = true },
+            onDictate = {
+                showAttach = false
+                val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, appLang.ifBlank { "uk" })
+                runCatching { dictation.launch(i) }.onFailure { Toast.makeText(context, R.string.dict_unavailable, Toast.LENGTH_LONG).show() }
+            },
         )
     }
     val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -524,6 +563,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                     onClick = { moreMenu = false; chatSearch = true },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cn_title)) },
+                                    onClick = { moreMenu = false; notifDialog = true },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.sh_title)) },
                                     onClick = { moreMenu = false; onOpenShared(current.id) },
                                 )
@@ -670,6 +713,15 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                 Column {
                     val editTarget = editing
                     val replyTarget = replyTo
+                    if (groupLike && current != null) {
+                        val groupInfo by remember(current.remoteId) { vm.members(current) }.collectAsStateWithLifecycle(initialValue = null)
+                        val q = Regex("(?:^|\\s)@([A-Za-z0-9_]*)$").find(input)?.groupValues?.get(1)
+                        if (q != null) {
+                            com.chatua.app.ui.chat.MentionBar(groupInfo?.members.orEmpty(), q, vm.myUid) { uname ->
+                                input = input.dropLast(q.length) + uname + " "
+                            }
+                        }
+                    }
                     if (editTarget != null) {
                         ComposerBanner(
                             title = stringResource(R.string.editing),
@@ -685,8 +737,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 R.string.reply_to,
                                 if (replyTarget.isOutgoing) stringResource(R.string.you) else current?.displayTitle().orEmpty(),
                             ),
-                            text = replyTarget.text,
-                            onClose = { replyTo = null },
+                            text = replyFragment?.takeIf { it.first == replyTarget.id }?.second ?: replyTarget.text,
+                            onClose = { replyTo = null; replyFragment = null },
                         )
                     }
                     if (recording == MediaType.VIDEO) {
@@ -736,7 +788,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                         onEmoji = { showEmoji = !showEmoji },
                         onSend = {
                             val target = editing
-                            if (target != null) vm.edit(target, input) else vm.send(input, replyTo)
+                            if (target != null) vm.edit(target, input) else vm.send(input, replyTo, replyFragment?.takeIf { it.first == replyTo?.id }?.second)
                             input = ""
                             editing = null
                             replyTo = null
@@ -817,6 +869,8 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 selectionMode = selected.isNotEmpty(),
                                 onToggleSelect = { selected = if (message.id in selected) selected - message.id else selected + message.id },
                                 onForward = { forwardItems = listOf(message) },
+                                onReplyFragment = { fragmentTarget = message },
+                                onTranslate = { translateText = message.text },
                                 myUid = vm.myUid,
                                 onReact = { vm.react(message, it) },
                                 onOpenUser = { uid, name -> onOpenUser(uid, 0L, name) },
@@ -880,6 +934,8 @@ private fun MessageBubble(
     selectionMode: Boolean,
     onToggleSelect: () -> Unit,
     onForward: () -> Unit,
+    onReplyFragment: () -> Unit,
+    onTranslate: () -> Unit,
     myUid: String?,
     onReact: (String?) -> Unit,
     onOpenUser: (String, String) -> Unit,
@@ -1073,6 +1129,16 @@ private fun MessageBubble(
                     text = { Text(stringResource(R.string.ms_select)) },
                     onClick = { onToggleSelect(); menu = false },
                 )
+                if (message.mediaType == MediaType.TEXT) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.frag_title)) },
+                        onClick = { onReplyFragment(); menu = false },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.tr_title)) },
+                        onClick = { onTranslate(); menu = false },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.menu_reply)) },
                     onClick = {

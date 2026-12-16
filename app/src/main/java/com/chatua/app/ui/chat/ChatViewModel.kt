@@ -144,9 +144,11 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         viewModelScope.launch { backend.sendMessage(c, text, null, type, null, payload) }
     }
 
-    fun send(text: String, replyTo: MessageEntity?) {
-        viewModelScope.launch { repo.send(chatId, text, replyTo?.id) }
+    fun send(text: String, replyTo: MessageEntity?, fragment: String? = null) {
+        viewModelScope.launch { repo.send(chatId, text, replyTo?.id, MediaType.TEXT, fragment) }
     }
+
+    fun members(c: ChatEntity): kotlinx.coroutines.flow.Flow<com.chatua.app.data.GroupInfo?> = backend.observeGroup(c)
 
     /** [onError] получает текст ошибки, если запись не отправлена. */
     fun sendMedia(type: Int, file: java.io.File, durationMs: Long, onError: (String) -> Unit) {

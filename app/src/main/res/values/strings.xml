@@ -449,4 +449,18 @@
     <string name="sh_files">Файли</string>
     <string name="sh_links">Посилання</string>
     <string name="sh_empty">Тут поки порожньо</string>
+    <string name="frag_title">Відповісти на фрагмент</string>
+    <string name="frag_hint">Виділіть частину тексту, на яку хочете відповісти</string>
+    <string name="tr_title">Перекласти</string>
+    <string name="tr_loading">Перекладаю…</string>
+    <string name="tr_failed">Не вдалося перекласти (немає мережі або вичерпано ліміт)</string>
+    <string name="cn_title">Сповіщення чату</string>
+    <string name="cn_mute">Вимкнути сповіщення</string>
+    <string name="cn_mute_hint">Згадки через @ усе одно прийдуть</string>
+    <string name="cn_quiet">Без звуку</string>
+    <string name="cn_quiet_hint">Показувати сповіщення, але тихо</string>
+    <string name="cn_preview">Показувати текст</string>
+    <string name="cn_preview_hint">Якщо вимкнено — лише «Нове повідомлення»</string>
+    <string name="dict_title">Диктувати текст</string>
+    <string name="dict_unavailable">На цьому телефоні немає служби розпізнавання мови</string>
 </resources>

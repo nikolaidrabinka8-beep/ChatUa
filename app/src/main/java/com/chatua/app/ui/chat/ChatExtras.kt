@@ -751,6 +751,7 @@ fun FileContent(message: com.chatua.app.data.MessageEntity, textColor: Color, ac
 fun AttachDialog(
     onDismiss: () -> Unit, onPhoto: () -> Unit, onVideo: () -> Unit, onFile: () -> Unit,
     rich: Boolean = false, onPoll: () -> Unit = {}, onLocation: () -> Unit = {}, onContact: () -> Unit = {},
+    onDictate: () -> Unit = {},
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -760,6 +761,7 @@ fun AttachDialog(
                 androidx.compose.material3.TextButton(onClick = onPhoto) { Text("📷  " + stringResource(R.string.fl_photo)) }
                 androidx.compose.material3.TextButton(onClick = onVideo) { Text("🎬  " + stringResource(R.string.fl_video)) }
                 androidx.compose.material3.TextButton(onClick = onFile) { Text("📎  " + stringResource(R.string.fl_file)) }
+                androidx.compose.material3.TextButton(onClick = onDictate) { Text("🎤  " + stringResource(R.string.dict_title)) }
                 if (rich) {
                     androidx.compose.material3.TextButton(onClick = onPoll) { Text("📊  " + stringResource(R.string.poll_new)) }
                     androidx.compose.material3.TextButton(onClick = onLocation) { Text("📍  " + stringResource(R.string.loc_title)) }

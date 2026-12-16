@@ -27,11 +27,14 @@ object Notifier {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun showMessage(base: Context, settings: SettingsStore, chatRemoteId: String, title: String, text: String) {
+    fun showMessage(
+        base: Context, settings: SettingsStore, chatRemoteId: String, title: String, text: String,
+        silent: Boolean = false, hidePreview: Boolean = false,
+    ) {
         if (AppState.foreground || !settings.notificationsEnabled.value || !canNotify(base)) return
         val context = Locales.wrap(base)
         val name = title.ifBlank { context.getString(R.string.default_user) }
-        val body = if (settings.notificationPreview.value) text else context.getString(R.string.notif_new_message)
+        val body = if (settings.notificationPreview.value && !hidePreview) text else context.getString(R.string.notif_new_message)
 
         if (Build.VERSION.SDK_INT >= 26) {
             base.getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -54,6 +57,7 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setSilent(silent)
             .setContentIntent(tap)
             .build()
         // Без разрешения на уведомления (Android 13+) notify бросает SecurityException.
