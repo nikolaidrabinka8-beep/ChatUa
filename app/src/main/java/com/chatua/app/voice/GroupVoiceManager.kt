@@ -68,19 +68,19 @@ class GroupVoiceManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ui = Handler(Looper.getMainLooper())
 
-    init {
-        // Обычный звонок 1:1 забирает микрофон и аудио-режим: из голосового чата выходим.
-        scope.launch {
-            calls.state.collect { if (it.phase != CallPhase.IDLE && _state.value != null) ui.post { leave() } }
-        }
-    }
-
     private val _state = MutableStateFlow<VoiceState?>(null)
     val state: StateFlow<VoiceState?> = _state.asStateFlow()
 
     private val _members = MutableStateFlow<List<VoiceParticipant>>(emptyList())
     /** Участники комнаты, в которой я сейчас нахожусь. */
     val members: StateFlow<List<VoiceParticipant>> = _members.asStateFlow()
+
+    init {
+        // Обычный звонок 1:1 забирает микрофон и аудио-режим: из голосового чата выходим.
+        scope.launch {
+            calls.state.collect { if (it.phase != CallPhase.IDLE && _state.value != null) ui.post { leave() } }
+        }
+    }
 
     private val factory: PeerConnectionFactory by lazy {
         PeerConnectionFactory.initialize(
