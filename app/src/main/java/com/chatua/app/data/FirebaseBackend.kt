@@ -383,6 +383,7 @@ class FirebaseBackend(
             val pinnedText = (pinnedMap?.get("text") as? String).orEmpty()
             val publicName = doc.getString("publicName").orEmpty()
             val ttl = (doc.getLong("ttl") ?: 0L).toInt()
+            val topicsJson = org.json.JSONObject((doc.get("topics") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }).toString().let { if (it == "{}") "" else it }
 
             val readAt = doc.get("readAt") as? Map<*, *>
             val myRead = (readAt?.get(uid) as? Timestamp)?.toDate()?.time ?: 0L
@@ -409,6 +410,7 @@ class FirebaseBackend(
                         memberCount = members.size,
                         pinnedRemoteId = pinnedId,
                         ttl = ttl,
+                        topics = topicsJson,
                         pinnedText = pinnedText,
                         publicName = publicName,
                     )
@@ -427,6 +429,7 @@ class FirebaseBackend(
                         memberCount = members.size,
                         pinnedRemoteId = pinnedId,
                         ttl = ttl,
+                        topics = topicsJson,
                         pinnedText = pinnedText,
                         publicName = publicName,
                         readAt = maxOf(existing.readAt, myRead),
@@ -595,6 +598,7 @@ class FirebaseBackend(
                         mediaPath = mediaPath,
                         durationMs = durationMs,
                         senderName = doc.getString("senderName"),
+                        topic = doc.getString("topic").orEmpty(),
                     )
                 )
                 // Уведомление — после сохранения и под защитой: его сбой не должен терять сообщение.
@@ -616,7 +620,7 @@ class FirebaseBackend(
                     }
                 }
             } else {
-                val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath, reactions = readReactions(doc))
+                val updated = existing.copy(timestamp = time, text = text, edited = edited, mediaPath = mediaPath, reactions = readReactions(doc), topic = doc.getString("topic").orEmpty())
                 if (updated != existing) dao.updateMessage(updated)
             }
         }
@@ -708,7 +712,7 @@ class FirebaseBackend(
                 replyAuthor = replyAuthor,
                 replyText = replyText,
                 mediaType = mediaType,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
                 forwardFrom = forwardFrom,
                 fileName = payload,
             )
@@ -721,6 +725,7 @@ class FirebaseBackend(
             "timestamp" to FieldValue.serverTimestamp(),
         )
         if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
+        data["topic"] = topicFor(chat.id)
         if (mediaType != MediaType.TEXT) data["mediaType"] = mediaType
         if (forwardFrom != null) data["forwardFrom"] = forwardFrom
         if (payload != null) data["fileName"] = payload
@@ -754,7 +759,7 @@ class FirebaseBackend(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
                 forwardFrom = forwardFrom,
             )
         )
@@ -765,6 +770,7 @@ class FirebaseBackend(
             mapOf<String, Any>(
                 "senderId" to me.uid,
                 "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+            "topic" to topicFor(chat.id),
                 "text" to label,
                 "timestamp" to FieldValue.serverTimestamp(),
                 "mediaType" to type,
@@ -952,7 +958,7 @@ class FirebaseBackend(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
                 forwardFrom = forwardFrom, fileName = name, fileSize = bytes.size.toLong(), chunks = chunks,
             )
         )
@@ -960,6 +966,7 @@ class FirebaseBackend(
         val data = mutableMapOf<String, Any>(
             "senderId" to me.uid,
             "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+            "topic" to topicFor(chat.id),
             "text" to label,
             "timestamp" to FieldValue.serverTimestamp(),
             "mediaType" to type,
@@ -1004,7 +1011,7 @@ class FirebaseBackend(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = outFile.absolutePath,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null,
+                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
                 fileName = name, fileSize = size, chunks = -1,
             )
         )
@@ -1014,6 +1021,7 @@ class FirebaseBackend(
             mapOf<String, Any>(
                 "senderId" to me.uid,
                 "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+            "topic" to topicFor(chat.id),
                 "text" to label,
                 "timestamp" to FieldValue.serverTimestamp(),
                 "mediaType" to type,
@@ -1326,6 +1334,14 @@ class FirebaseBackend(
             FoundUser(id, d.getString("name").orEmpty().ifBlank { s(R.string.default_user) }, d.getString("username").orEmpty())
         }.getOrElse { FoundUser(id, s(R.string.default_user), "") }
     }
+
+    // ---------- Темы группы ----------
+    /** Выбранная в открытом чате тема: все отправки идут в неё. */
+    val activeTopics = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    private fun topicFor(chatId: Long): String = activeTopics[chatId].orEmpty()
+
+    suspend fun setTopics(chat: ChatEntity, topics: List<Pair<String, String>>): String? =
+        updateChatDoc(chat, mapOf("topics" to topics.associate { it.first to it.second }))
 
     // ---------- Автоудаление ----------
     suspend fun setTtl(chat: ChatEntity, seconds: Int): String? {

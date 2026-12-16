@@ -470,4 +470,8 @@
     <string name="once_sent">View-once media sent</string>
     <string name="once_open">Open (only once)</string>
     <string name="once_hint">It will disappear after closing</string>
+    <string name="tp_general">General</string>
+    <string name="tp_new">New topic</string>
+    <string name="tp_name">Topic name</string>
+    <string name="tp_delete">Delete topic</string>
 </resources>

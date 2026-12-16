@@ -166,6 +166,24 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         viewModelScope.launch { backend.setBlocked(peerUid, block) }
     }
 
+    fun addTopic(name: String) {
+        val c = chat.value ?: return
+        val n = name.trim().take(30)
+        if (n.isEmpty()) return
+        val id = System.currentTimeMillis().toString(36).padStart(9, '0')
+        viewModelScope.launch { backend.setTopics(c, com.chatua.app.data.Topics.parse(c.topics) + (id to n)) }
+    }
+
+    fun deleteTopic(id: String) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.setTopics(c, com.chatua.app.data.Topics.parse(c.topics).filter { it.first != id }) }
+    }
+
+    fun setActiveTopic(topic: String) {
+        val c = chat.value ?: return
+        backend.activeTopics[c.id] = topic
+    }
+
     fun setTtl(seconds: Int) {
         val c = chat.value ?: return
         viewModelScope.launch { backend.setTtl(c, seconds) }

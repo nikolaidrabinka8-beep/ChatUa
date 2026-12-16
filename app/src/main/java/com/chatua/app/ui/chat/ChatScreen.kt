@@ -423,10 +423,13 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     }
 
     // Строки идут от новых к старым (список перевёрнут), заголовок дня — над первым сообщением дня.
-    val rows = remember(messages) {
+    var topic by remember { mutableStateOf("") }
+    val isTopicChat = chat?.kind == ChatKind.GROUP
+    androidx.compose.runtime.LaunchedEffect(topic, chat?.id) { vm.setActiveTopic(topic) }
+    val rows = remember(messages, topic, isTopicChat) {
         buildList<ChatRow> {
             var lastDay = Long.MIN_VALUE
-            for (m in messages) {
+            for (m in messages.filter { !isTopicChat || it.topic == topic }) {
                 val day = dayOf(m.timestamp)
                 if (day != lastDay) {
                     add(ChatRow.Day(day))
@@ -653,6 +656,16 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                     onForMe = { items.forEach { vm.deleteForMe(it) }; deleteItems = null; selected = emptySet() },
                     onForAll = { items.forEach { vm.delete(it) }; deleteItems = null; selected = emptySet() },
                     onDismiss = { deleteItems = null },
+                )
+            }
+            if (current != null && current.kind == ChatKind.GROUP && current.remoteId != null) {
+                com.chatua.app.ui.chat.TopicBar(
+                    topics = com.chatua.app.data.Topics.parse(current.topics),
+                    selected = topic,
+                    canEdit = current.can(Rights.CHANGE_INFO),
+                    onSelect = { topic = it },
+                    onAdd = { vm.addTopic(it) },
+                    onDelete = { vm.deleteTopic(it); if (topic == it) topic = "" },
                 )
             }
             if (current != null && current.kind == ChatKind.GROUP && current.remoteId != null) {

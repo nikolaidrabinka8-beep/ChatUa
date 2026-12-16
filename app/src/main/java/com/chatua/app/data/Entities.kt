@@ -64,6 +64,8 @@ data class ChatEntity(
     val publicName: String = "",
     /** Автоудаление сообщений через столько секунд (0 — выключено). */
     val ttl: Int = 0,
+    /** Темы группы: JSON {id: название}. */
+    val topics: String = "",
 )
 
 @Entity(
@@ -110,7 +112,17 @@ data class MessageEntity(
     val chunks: Int = 0,
     /** uid автора (нужен, чтобы запросить у него большой файл). */
     val senderUid: String? = null,
+    /** Тема группы, в которой написано сообщение (пусто — «Загальне»). */
+    val topic: String = "",
 )
+
+/** Темы группы: хранятся как JSON {id: название}, порядок — по id (он содержит время). */
+object Topics {
+    fun parse(json: String): List<Pair<String, String>> = runCatching {
+        val o = org.json.JSONObject(json)
+        o.keys().asSequence().map { it to o.getString(it) }.sortedBy { it.first }.toList()
+    }.getOrDefault(emptyList())
+}
 
 /** Реакции на сообщение: хранятся как JSON-объект uid → эмодзи. */
 object Reactions {

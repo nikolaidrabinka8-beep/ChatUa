@@ -474,4 +474,8 @@
     <string name="once_sent">Одноразове медіа надіслано</string>
     <string name="once_open">Відкрити (лише раз)</string>
     <string name="once_hint">Після закриття воно зникне</string>
+    <string name="tp_general">Загальне</string>
+    <string name="tp_new">Нова тема</string>
+    <string name="tp_name">Назва теми</string>
+    <string name="tp_delete">Видалити тему</string>
 </resources>
