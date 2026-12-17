@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Share
@@ -73,6 +74,7 @@ fun UserProfileScreen(
     onBack: () -> Unit,
     onOpenChat: (Long) -> Unit,
     onOpenShared: (Long) -> Unit = {},
+    onOpenNewChat: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as ChatUaApp).container
@@ -145,6 +147,16 @@ fun UserProfileScreen(
                             if (id != null) onOpenChat(id)
                             else Toast.makeText(context, R.string.up_open_fail, Toast.LENGTH_SHORT).show()
                         }
+                    }
+                }
+                Tile(Icons.Filled.Lock, stringResource(R.string.sc_tile), Modifier.weight(1f)) {
+                    if (busy) return@Tile
+                    busy = true
+                    scope.launch {
+                        val id = backend.openSecret(uid, name)
+                        busy = false
+                        if (id != null) onOpenNewChat(id)
+                        else Toast.makeText(context, R.string.sc_no_key, Toast.LENGTH_LONG).show()
                     }
                 }
                 Tile(Icons.Filled.Call, stringResource(R.string.up_call), Modifier.weight(1f)) {

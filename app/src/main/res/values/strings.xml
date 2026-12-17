@@ -478,4 +478,8 @@
     <string name="tp_new">Нова тема</string>
     <string name="tp_name">Назва теми</string>
     <string name="tp_delete">Видалити тему</string>
+    <string name="sc_tile">Секретний</string>
+    <string name="sc_text_only">У секретному чаті можна надсилати лише текст</string>
+    <string name="sc_undecryptable">🔒 Не вдалося розшифрувати</string>
+    <string name="sc_no_key">Не вдалося створити секретний чат: співрозмовнику потрібно оновити застосунок і зайти в нього</string>
 </resources>

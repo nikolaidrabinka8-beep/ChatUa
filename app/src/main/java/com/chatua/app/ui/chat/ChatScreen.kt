@@ -255,6 +255,12 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.sendPicked(uri, MediaType.FILE, showError)
     }
+    val secretChat = chat?.kind == ChatKind.SECRET
+    androidx.compose.runtime.DisposableEffect(secretChat) {
+        val w = (context as? android.app.Activity)?.window
+        if (secretChat) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (secretChat) w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     var fragmentTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var replyFragment by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var translateText by remember { mutableStateOf<String?>(null) }

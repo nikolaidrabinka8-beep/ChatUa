@@ -474,4 +474,8 @@
     <string name="tp_new">New topic</string>
     <string name="tp_name">Topic name</string>
     <string name="tp_delete">Delete topic</string>
+    <string name="sc_tile">Secret</string>
+    <string name="sc_text_only">Only text can be sent in a secret chat</string>
+    <string name="sc_undecryptable">🔒 Couldn\'t decrypt</string>
+    <string name="sc_no_key">Couldn\'t start a secret chat: your contact must update the app and open it</string>
 </resources>

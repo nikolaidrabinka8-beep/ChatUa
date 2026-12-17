@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
                                 fallbackName = entry.arguments?.getString("name").orEmpty(),
                                 onBack = { nav.popBackStack() },
                                 onOpenShared = { id -> nav.navigate("shared/$id") },
+                                onOpenNewChat = { id -> nav.navigate("chat/$id") { popUpTo("home") } },
                                 onOpenChat = { id ->
                                     if ((entry.arguments?.getLong("chatId") ?: 0L) > 0L) nav.popBackStack()
                                     else nav.navigate("chat/$id") { popUpTo("home") }

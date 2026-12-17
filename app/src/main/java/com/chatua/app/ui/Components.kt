@@ -130,5 +130,6 @@ fun formatLastSeen(context: Context, timestamp: Long): String {
 fun com.chatua.app.data.ChatEntity.displayTitle(): String = when (kind) {
     ChatKind.SAVED -> androidx.compose.ui.res.stringResource(R.string.saved_messages)
     ChatKind.CHANNEL -> androidx.compose.ui.res.stringResource(R.string.channel_news)
+    ChatKind.SECRET -> "🔒 " + title
     else -> title
 }

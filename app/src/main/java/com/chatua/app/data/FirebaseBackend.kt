@@ -313,6 +313,9 @@ class FirebaseBackend(
 
     private fun startSync(uid: String) {
         fetchAvatar(uid)
+        runCatching {
+            requireDb().collection("users").document(uid).set(mapOf("secretKey" to secretCrypto.publicKey()), SetOptions.merge())
+        }
         registerPushToken()
         val gen = generation
         profileListener = requireDb().collection("users").document(uid)
@@ -357,6 +360,7 @@ class FirebaseBackend(
                 "channel" -> ChatKind.BROADCAST
                 else -> null
             }
+            val isSecret = doc.getBoolean("secret") == true
             // Для группы «собеседник» — сама группа: ключ фото g_<id>.
             val peerUid = if (groupKind != null) "g_$remoteId" else members.firstOrNull { it != uid } ?: uid
             val names = doc.get("memberNames") as? Map<*, *>
@@ -402,7 +406,7 @@ class FirebaseBackend(
                         readAt = myRead,
                         peerReadAt = peerRead,
                         peerUid = peerUid,
-                        kind = groupKind ?: ChatKind.CONTACT,
+                        kind = if (isSecret) ChatKind.SECRET else groupKind ?: ChatKind.CONTACT,
                         description = description,
                         ownerId = ownerId,
                         rights = myRights,
@@ -421,7 +425,7 @@ class FirebaseBackend(
                     existing.copy(
                         title = title,
                         peerUid = peerUid,
-                        kind = groupKind ?: existing.kind,
+                        kind = if (isSecret) ChatKind.SECRET else groupKind ?: existing.kind,
                         description = description,
                         ownerId = ownerId,
                         rights = myRights,
@@ -558,7 +562,11 @@ class FirebaseBackend(
             }
             if (chatPrefs.isHidden(doc.id)) continue
             val sender = doc.getString("senderId") ?: continue
-            val text = doc.getString("text") ?: continue
+            var text = doc.getString("text") ?: continue
+            if (filterChat?.kind == ChatKind.SECRET && text.startsWith(com.chatua.app.data.SecretCrypto.PREFIX)) {
+                val pk = filterChat.peerUid?.let { peerKey(it) }
+                text = (if (pk != null) secretCrypto.decrypt(text, pk) else null) ?: s(R.string.sc_undecryptable)
+            }
             val time = doc.getTimestamp("timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 ?.toDate()?.time ?: System.currentTimeMillis()
             // Чёрный список: сообщения заблокированных в личке не сохраняем и не показываем.
@@ -614,7 +622,7 @@ class FirebaseBackend(
                             Notifier.showMessage(
                                 context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown),
                                 silent = chatPrefs.isQuiet(chat.id) && !mentioned,
-                                hidePreview = chatPrefs.isPreviewHidden(chat.id),
+                                hidePreview = chatPrefs.isPreviewHidden(chat.id) || chat.kind == ChatKind.SECRET,
                             )
                         }
                     }
@@ -719,9 +727,15 @@ class FirebaseBackend(
         )
         dao.updateLast(chat.id, text, now, 0)
 
+        val secret = chat.kind == ChatKind.SECRET
+        val wire = if (secret) {
+            val k = chat.peerUid?.let { peerKey(it) }
+            if (k == null) { post(generation) { dao.deleteMessageByRemoteId(ref.id) }; return }
+            secretCrypto.encrypt(text, k)
+        } else text
         val data = mutableMapOf<String, Any>(
             "senderId" to me.uid,
-            "text" to text,
+            "text" to wire,
             "timestamp" to FieldValue.serverTimestamp(),
         )
         if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
@@ -732,7 +746,7 @@ class FirebaseBackend(
         if (reply?.remoteId != null) {
             data["replyToId"] = reply.remoteId
             data["replyAuthor"] = replyAuthor.orEmpty()
-            data["replyText"] = replyText.orEmpty()
+            data["replyText"] = if (secret) "🔒" else replyText.orEmpty()
         }
         val gen = generation
         ref.set(data).addOnFailureListener {
@@ -746,6 +760,7 @@ class FirebaseBackend(
      * Возвращает текст ошибки или null.
      */
     suspend fun sendMedia(chat: ChatEntity, type: Int, source: java.io.File, durationMs: Long, forwardFrom: String? = null): String? {
+        if (chat.kind == ChatKind.SECRET) return s(R.string.sc_text_only)
         val me = _user.value ?: return s(R.string.err_sign_in_first)
         val remoteChat = chat.remoteId ?: return null
         val bytes = source.readBytes()
@@ -783,7 +798,7 @@ class FirebaseBackend(
 
     /** Изменить своё сообщение. Локально меняется сразу, в облаке — в фоне. */
     suspend fun editMessage(chat: ChatEntity, message: MessageEntity, newText: String) {
-        if (newText == message.text) return
+        if (newText == message.text || chat.kind == ChatKind.SECRET) return
         if (!message.isOutgoing && !(chat.isGroupLike && chat.can(Rights.EDIT))) return
         dao.updateMessage(message.copy(text = newText, edited = true))
         val last = dao.lastMessage(chat.id)
@@ -946,6 +961,7 @@ class FirebaseBackend(
      * Отправка идёт в фоне; при сбое сообщение убирается из чата.
      */
     suspend fun sendFile(chat: ChatEntity, type: Int, bytes: ByteArray, name: String, forwardFrom: String? = null): String? {
+        if (chat.kind == ChatKind.SECRET) return s(R.string.sc_text_only)
         val me = _user.value ?: return s(R.string.err_sign_in_first)
         val remoteChat = chat.remoteId ?: return null
         if (bytes.size > FilePicker.MAX_FILE_BYTES) return s(R.string.fl_too_big)
@@ -993,6 +1009,7 @@ class FirebaseBackend(
 
     /** Большой файл (более 8 МБ): остаётся на телефоне, получатель скачивает его напрямую. */
     suspend fun sendP2pFile(chat: ChatEntity, type: Int, name: String, size: Long, uri: android.net.Uri): String? {
+        if (chat.kind == ChatKind.SECRET) return s(R.string.sc_text_only)
         val me = _user.value ?: return s(R.string.err_sign_in_first)
         val remoteChat = chat.remoteId ?: return null
         val ref = requireDb().collection("chats").document(remoteChat).collection("messages").document()
@@ -1333,6 +1350,49 @@ class FirebaseBackend(
             val d = requireDb().collection("users").document(id).get().await()
             FoundUser(id, d.getString("name").orEmpty().ifBlank { s(R.string.default_user) }, d.getString("username").orEmpty())
         }.getOrElse { FoundUser(id, s(R.string.default_user), "") }
+    }
+
+    // ---------- Секретные чаты ----------
+    private val secretCrypto = com.chatua.app.data.SecretCrypto(context)
+    private val peerKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private suspend fun peerKey(peerUid: String): String? {
+        peerKeys[peerUid]?.let { return it }
+        val k = runCatching { requireDb().collection("users").document(peerUid).get().await().getString("secretKey") }.getOrNull()
+        if (!k.isNullOrBlank()) peerKeys[peerUid] = k
+        return k
+    }
+
+    /** Создаёт (или находит) секретный чат с человеком. Возвращает id чата или null. */
+    suspend fun openSecret(peerUid: String, peerName: String): Long? {
+        val me = _user.value ?: return null
+        if (peerUid == me.uid || peerKey(peerUid) == null) return null
+        val members = listOf(me.uid, peerUid).sorted()
+        val remote = "s_" + members.joinToString("_")
+        dao.getChatByRemoteId(remote)?.let { return it.id }
+        return try {
+            withTimeout(15_000) {
+                requireDb().collection("chats").document(remote).set(
+                    mapOf(
+                        "members" to members,
+                        "memberNames" to mapOf(me.uid to me.name, peerUid to peerName.ifBlank { s(R.string.default_user) }),
+                        "secret" to true,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    ),
+                    SetOptions.merge(),
+                ).await()
+                var found: ChatEntity? = null
+                var tries = 0
+                while (found == null && tries < 40) {
+                    found = dao.getChatByRemoteId(remote)
+                    if (found == null) kotlinx.coroutines.delay(250)
+                    tries++
+                }
+                found?.id
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     // ---------- Темы группы ----------

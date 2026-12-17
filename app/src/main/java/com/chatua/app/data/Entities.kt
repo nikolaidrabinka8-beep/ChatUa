@@ -12,6 +12,7 @@ object ChatKind {
     const val CHANNEL = 2   // канал: только чтение (демо-новости)
     const val GROUP = 3     // группа в облаке
     const val BROADCAST = 4 // канал в облаке: пишут только владелец и админы с правом «публиковать»
+    const val SECRET = 5    // секретный чат 1 на 1: текст шифруется ключами телефонов
 }
 
 object MediaType {
