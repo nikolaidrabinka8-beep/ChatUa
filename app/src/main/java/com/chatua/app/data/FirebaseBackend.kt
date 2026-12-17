@@ -500,6 +500,38 @@ class FirebaseBackend(
         }
     }
 
+    /** Дополнительные фото профиля (до 4): ячейки avatars/{uid}_x1..x4. */
+    suspend fun extraPhotos(uid: String): List<Pair<Int, ByteArray>> {
+        if (!isConfigured) return emptyList()
+        val db = requireDb()
+        return (1..4).mapNotNull { n ->
+            runCatching {
+                db.collection("avatars").document("${uid}_x$n").get().await().getBlob("photo")?.toBytes()?.let { n to it }
+            }.getOrNull()
+        }
+    }
+
+    suspend fun addExtraPhoto(bytes: ByteArray): String? {
+        val me = _user.value ?: return s(R.string.err_sign_in_first)
+        return try {
+            withTimeout(20_000) {
+                val db = requireDb()
+                val used = extraPhotos(me.uid).map { it.first }.toSet()
+                val slot = (1..4).firstOrNull { it !in used } ?: return@withTimeout s(R.string.ph_full)
+                db.collection("avatars").document("${me.uid}_x$slot")
+                    .set(mapOf("photo" to com.google.firebase.firestore.Blob.fromBytes(bytes), "v" to System.currentTimeMillis())).await()
+                null
+            }
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    suspend fun removeExtraPhoto(n: Int) {
+        val me = _user.value ?: return
+        runCatching { requireDb().collection("avatars").document("${me.uid}_x$n").delete().await() }
+    }
+
     /** Ставит или убирает (null) своё фото. Возвращает текст ошибки или null. */
     suspend fun setMyPhoto(bytes: ByteArray?): String? {
         val me = _user.value ?: return null

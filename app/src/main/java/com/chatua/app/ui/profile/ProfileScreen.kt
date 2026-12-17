@@ -72,6 +72,7 @@ fun ProfileScreen(
 
     var showEdit by remember { mutableStateOf(false) }
     var showPhotoMenu by remember { mutableStateOf(false) }
+    var showGallery by remember { mutableStateOf(false) }
     val photoVersion by AvatarStore.version.collectAsStateWithLifecycle()
     val photoKey = cloudUser?.uid ?: AvatarStore.LOCAL
     val hasPhoto = remember(photoKey, photoVersion) { AvatarStore.has(context, photoKey) }
@@ -146,12 +147,14 @@ fun ProfileScreen(
             }
         }
 
+        cloudUser?.let { u -> if (showGallery) AvatarZoom(u.uid, name, editable = true) { showGallery = false } }
         if (showPhotoMenu) {
             AlertDialog(
                 onDismissRequest = { showPhotoMenu = false },
                 title = { Text(stringResource(R.string.photo_title)) },
                 text = {
                     Column {
+                        if (cloudUser != null) TextButton(onClick = { showPhotoMenu = false; showGallery = true }) { Text(stringResource(R.string.ph_gallery)) }
                         TextButton(onClick = {
                             showPhotoMenu = false
                             picker.launch(androidx.activity.result.PickVisualMediaRequest(

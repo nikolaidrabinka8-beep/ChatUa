@@ -478,4 +478,7 @@
     <string name="sc_text_only">Only text can be sent in a secret chat</string>
     <string name="sc_undecryptable">🔒 Couldn\'t decrypt</string>
     <string name="sc_no_key">Couldn\'t start a secret chat: your contact must update the app and open it</string>
+    <string name="ph_add">Add photo</string>
+    <string name="ph_gallery">All my photos</string>
+    <string name="ph_full">You can add up to 4 extra photos</string>
 </resources>

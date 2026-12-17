@@ -482,4 +482,7 @@
     <string name="sc_text_only">У секретному чаті можна надсилати лише текст</string>
     <string name="sc_undecryptable">🔒 Не вдалося розшифрувати</string>
     <string name="sc_no_key">Не вдалося створити секретний чат: співрозмовнику потрібно оновити застосунок і зайти в нього</string>
+    <string name="ph_add">Додати фото</string>
+    <string name="ph_gallery">Усі мої фото</string>
+    <string name="ph_full">Можна додати не більше 4 додаткових фото</string>
 </resources>

@@ -19,10 +19,12 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.resource.data.photo.size() < 150000
         && (request.auth.uid == id
+            || id.matches(request.auth.uid + '_x[1-4]')
             || (id.matches('g_.*')
                 && right(get(/databases/$(database)/documents/chats/$(id.split('_')[1])).data, 'changeInfo')));
       allow delete: if request.auth != null
         && (request.auth.uid == id
+            || id.matches(request.auth.uid + '_x[1-4]')
             || (id.matches('g_.*')
                 && right(get(/databases/$(database)/documents/chats/$(id.split('_')[1])).data, 'changeInfo')));
     }
