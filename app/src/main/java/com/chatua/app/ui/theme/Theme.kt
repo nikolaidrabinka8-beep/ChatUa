@@ -3,7 +3,9 @@ package com.chatua.app.ui.theme
 import androidx.annotation.StringRes
 import com.chatua.app.R
 import android.app.Activity
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 /**
@@ -103,6 +106,18 @@ private fun buildColors(dark: Boolean, accent: Accent): ChatColors =
 
 val LocalChatColors = staticCompositionLocalOf { buildColors(true, Accents[0]) }
 
+/**
+ * Мягкие, сильно скруглённые формы для всплывающих елементів:
+ * extraSmall — меню вибору повідомлення (DropdownMenu), extraLarge — діалоги підтвердження (AlertDialog).
+ */
+private val ChatShapes = Shapes(
+    extraSmall = RoundedCornerShape(18.dp),
+    small = RoundedCornerShape(18.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
 @Composable
 fun ChatUaTheme(darkTheme: Boolean, accentIndex: Int = 0, content: @Composable () -> Unit) {
     val accent = Accents[accentIndex.coerceIn(0, Accents.lastIndex)]
@@ -144,6 +159,6 @@ fun ChatUaTheme(darkTheme: Boolean, accentIndex: Int = 0, content: @Composable (
     }
 
     CompositionLocalProvider(LocalChatColors provides c) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = ChatShapes, content = content)
     }
 }
