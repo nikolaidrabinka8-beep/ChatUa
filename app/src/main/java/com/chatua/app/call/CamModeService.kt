@@ -22,7 +22,9 @@ class CamModeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel("cam_mode", getString(R.string.cam_notif_title), NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel("cam_mode", getString(R.string.cam_notif_title), NotificationManager.IMPORTANCE_MIN).apply {
+                    setShowBadge(false)
+                },
             )
         }
         val open = PendingIntent.getActivity(
@@ -36,6 +38,7 @@ class CamModeService : Service() {
             .setContentText(getString(R.string.cam_notif_text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.cam_notif_text)))
             .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setContentIntent(open)
             .build()
         var ok = false
