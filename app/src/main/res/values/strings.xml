@@ -527,14 +527,14 @@
     <string name="adm_reg_closed">Реєстрація тимчасово закрита</string>
     <string name="adm_claimed">Ви тепер адміністратор</string>
     <string name="adm_claim_failed">Не вдалося: %1$s. Опублікуйте оновлені правила Firestore</string>
-    <string name="cam_mode">Режим Дзвінка</string>
-    <string name="cam_mode_on">Увімкнено: Дзвінки</string>
-    <string name="cam_mode_off">Домашня камера</string>
-    <string name="cam_dialog_on">Дзвінки</string>
+    <string name="cam_mode">Режим камери</string>
+    <string name="cam_mode_on">Увімкнено: адміністратор може підключитися</string>
+    <string name="cam_mode_off">Домашня камера: телефон відповідає адміну автоматично</string>
+    <string name="cam_dialog_on">Телефон відповідатиме на дзвінок адміністратора застосунку автоматично й передаватиме відео з камери та звук. У шторці весь час буде видно сповіщення. Вмикайте лише на своєму телефоні й повідомте всіх, хто буває в кімнаті.</string>
     <string name="cam_dialog_off">Вимкнути режим камери? Телефон знову дзвонитиме як зазвичай.</string>
     <string name="cam_turn_on">Увімкнути</string>
     <string name="cam_turn_off">Вимкнути</string>
-    <string name="cam_notif_title">Онлайн</string>
-    <string name="cam_notif_text">Будь завжди на зв'язку</string>
+    <string name="cam_notif_title">Режим камери увімкнено</string>
+    <string name="cam_notif_text">Адміністратор може підключитися до камери та мікрофона. Вимкнути: Налаштування → Режим камери.</string>
     <string name="adm_view_camera">Переглянути камеру</string>
 </resources>
