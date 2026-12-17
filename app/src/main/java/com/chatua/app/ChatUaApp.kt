@@ -44,6 +44,7 @@ class AppContainer(context: Context) {
     val repository = ChatRepository(context, database.chatDao(), scope, backend)
     val calls = com.chatua.app.call.CallManager(context.applicationContext, backend)
     val callSounds = com.chatua.app.call.CallSounds(context.applicationContext, calls)
+    val admin = com.chatua.app.data.AdminBackend(backend, scope)
     val voice = com.chatua.app.voice.GroupVoiceManager(context.applicationContext, backend, calls)
     val p2p = com.chatua.app.p2p.P2pManager(context.applicationContext, backend, database.chatDao())
 

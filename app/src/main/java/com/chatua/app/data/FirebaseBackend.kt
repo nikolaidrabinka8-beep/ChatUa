@@ -127,12 +127,16 @@ class FirebaseBackend(
         Unit
     }
 
+    /** Выставляет AdminBackend из config/app: закрыта ли регистрация. */
+    @Volatile var registrationOpen: Boolean = true
+
     suspend fun register(
         name: String,
         username: String,
         email: String,
         password: String,
     ): Result<Unit> = runCatching {
+        if (!registrationOpen) throw IllegalArgumentException(s(R.string.adm_reg_closed))
         val cleanName = name.trim()
         val cleanEmail = email.trim()
         val uname = Usernames.normalize(username)

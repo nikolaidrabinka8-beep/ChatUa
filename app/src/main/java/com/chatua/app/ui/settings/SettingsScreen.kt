@@ -77,7 +77,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: SettingsViewModel = viewModel()) {
+fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: () -> Unit = {}, onOpenAdmin: () -> Unit = {}, vm: SettingsViewModel = viewModel()) {
     val mode by vm.themeMode.collectAsStateWithLifecycle()
     val accent by vm.accent.collectAsStateWithLifecycle()
     val localName by vm.userName.collectAsStateWithLifecycle()
@@ -230,6 +230,41 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, vm: Settings
                         subtitle = null,
                         onClick = onOpenBlocked,
                     )
+                }
+            }
+
+            val adm = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.chatua.app.ChatUaApp).container.admin
+            val isAdmin by adm.isAdmin.collectAsStateWithLifecycle()
+            val adminsExist by adm.adminsExist.collectAsStateWithLifecycle()
+            val unreadUser by adm.unreadUser.collectAsStateWithLifecycle()
+            val unreadAdmin by adm.unreadAdmin.collectAsStateWithLifecycle()
+            val adminScope = androidx.compose.runtime.rememberCoroutineScope()
+            if (cloudUser != null) {
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.Info,
+                        tint = Color(0xFF4CAF7D),
+                        title = stringResource(R.string.adm_help) + if (unreadUser) " ●" else "",
+                        subtitle = stringResource(R.string.adm_help_sub),
+                        onClick = onOpenHelp,
+                    )
+                    if (isAdmin) {
+                        SettingsRow(
+                            icon = Icons.Filled.Info,
+                            tint = Color(0xFFE5A53D),
+                            title = stringResource(R.string.adm_panel) + if (unreadAdmin > 0) " ($unreadAdmin)" else "",
+                            subtitle = stringResource(R.string.adm_panel_sub),
+                            onClick = onOpenAdmin,
+                        )
+                    } else if (!adminsExist) {
+                        SettingsRow(
+                            icon = Icons.Filled.Info,
+                            tint = Color(0xFFE5A53D),
+                            title = stringResource(R.string.adm_claim),
+                            subtitle = stringResource(R.string.adm_claim_sub),
+                            onClick = { adminScope.launch { adm.claimAdmin() } },
+                        )
+                    }
                 }
             }
 

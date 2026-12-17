@@ -183,7 +183,15 @@ class MainActivity : ComponentActivity() {
             ChatUaTheme(darkTheme = dark, accentIndex = accent) {
                 UpdateDialog(container.updater)
                 // Firebase настроен, но вход ещё не выполнен — показываем экран входа.
-                if (backend.isConfigured && (cloudUser == null || registering)) {
+                val adm = container.admin
+                val isAdminUser by adm.isAdmin.collectAsStateWithLifecycle()
+                val bannedByAdmin by adm.banned.collectAsStateWithLifecycle()
+                val appCfg by adm.config.collectAsStateWithLifecycle()
+                if (backend.isConfigured && cloudUser != null && bannedByAdmin && !isAdminUser) {
+                    com.chatua.app.ui.support.BlockedByAdminScreen(onSignOut = { backend.signOut() })
+                } else if (backend.isConfigured && cloudUser != null && appCfg.maintenance && !isAdminUser) {
+                    com.chatua.app.ui.support.MaintenanceScreen(appCfg)
+                } else if (backend.isConfigured && (cloudUser == null || registering)) {
                     AuthScreen()
                 } else if (backend.isConfigured && profile != null && profile?.username.isNullOrBlank()) {
                     // Аккаунт создан до появления @username — просим выбрать.
@@ -223,6 +231,8 @@ class MainActivity : ComponentActivity() {
                                 onCreate = { nav.navigate("create/$it") },
                                 onJoin = { joinRequest.value = "" },
                                 onBlocked = { nav.navigate("blocked") },
+                                onHelp = { nav.navigate("help") },
+                                onAdmin = { nav.navigate("admin") },
                             )
                         }
                         composable(
@@ -246,6 +256,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenUser = { uid, name -> nav.navigate("user/$uid/0?name=${android.net.Uri.encode(name)}") },
                             )
                         }
+                        composable("help") { com.chatua.app.ui.support.HelpScreen(onBack = { nav.popBackStack() }) }
+                        composable("admin") { com.chatua.app.ui.support.AdminScreen(onBack = { nav.popBackStack() }) }
                         composable(
                             route = "shared/{chatId}",
                             arguments = listOf(navArgument("chatId") { type = NavType.LongType }),

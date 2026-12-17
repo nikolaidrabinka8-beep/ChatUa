@@ -8,9 +8,53 @@ service cloud.firestore {
     // писать — только владелец. Сменить username можно только на тот, что занят за ним в usernames.
     match /users/{uid} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      // Свой профиль менять можно, но флаг бана — нельзя.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && !('banned' in request.resource.data)
         && (!('username' in request.resource.data)
             || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['banned'])
+        && (!('username' in request.resource.data)
+            || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
+      // Администратор приложения: блокировка и разблокировка.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned']);
+    }
+
+    // ---------- Администрирование приложения ----------
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/config/admins)
+        && request.auth.uid in get(/databases/$(database)/documents/config/admins).data.uids;
+    }
+
+    match /config/admins {
+      allow read: if request.auth != null;
+      // Пока админов нет — первый может занять роль; потом менять может только админ.
+      allow create: if request.auth != null
+        && request.resource.data.uids == [request.auth.uid];
+      allow update: if isAdmin();
+    }
+
+    match /config/app {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /faq/{id} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /support/{uid} {
+      allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      match /msgs/{mid} {
+        allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+        allow create: if request.auth != null
+          && ((request.auth.uid == uid && request.resource.data.from == request.auth.uid)
+              || (isAdmin() && request.resource.data.from == 'admin'));
+      }
     }
 
     // Фото профиля (uid) и фото группы/канала (g_<chatId>): ~20 КБ.

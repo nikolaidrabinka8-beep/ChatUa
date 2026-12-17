@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,7 +23,7 @@ import com.chatua.app.ui.settings.SettingsScreen
 
 /** Главный экран с четырьмя вкладками и плавающей панелью снизу. */
 @Composable
-fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, listVm: ChatListViewModel = viewModel()) {
+fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, onHelp: () -> Unit = {}, onAdmin: () -> Unit = {}, listVm: ChatListViewModel = viewModel()) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
     val tab = Tab.entries[tabIndex]
     val unread by listVm.totalUnread.collectAsStateWithLifecycle()
@@ -35,13 +36,14 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
             when (current) {
                 Tab.CHATS -> ChatListScreen(onOpenChat = onOpenChat, onCreate = onCreate, onJoin = onJoin, bottomInset = barInset)
                 Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
-                Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked)
+                Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(
                     bottomInset = barInset,
                     onOpenSettings = { tabIndex = Tab.SETTINGS.ordinal },
                 )
             }
         }
+        com.chatua.app.ui.support.AnnouncementBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = barInset + 4.dp))
         ChatUaBottomBar(
             selected = tab,
             unread = unread,
