@@ -239,6 +239,7 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: 
             val adminsExist by adm.adminsExist.collectAsStateWithLifecycle()
             val unreadUser by adm.unreadUser.collectAsStateWithLifecycle()
             val unreadAdmin by adm.unreadAdmin.collectAsStateWithLifecycle()
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             val adminScope = androidx.compose.runtime.rememberCoroutineScope()
             if (cloudUser != null) {
                 SettingsCard {
@@ -263,7 +264,16 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: 
                             tint = Color(0xFFE5A53D),
                             title = stringResource(R.string.adm_claim),
                             subtitle = stringResource(R.string.adm_claim_sub),
-                            onClick = { adminScope.launch { adm.claimAdmin() } },
+                            onClick = {
+                                adminScope.launch {
+                                    val err = adm.claimAdmin()
+                                    android.widget.Toast.makeText(
+                                        ctx,
+                                        if (err == null) ctx.getString(R.string.adm_claimed) else ctx.getString(R.string.adm_claim_failed, err),
+                                        android.widget.Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            },
                         )
                     }
                 }

@@ -525,4 +525,6 @@
     <string name="adm_maint_title">Технічні роботи</string>
     <string name="adm_maint_text">Застосунок тимчасово недоступний. Спробуйте пізніше.</string>
     <string name="adm_reg_closed">Реєстрація тимчасово закрита</string>
+    <string name="adm_claimed">Ви тепер адміністратор</string>
+    <string name="adm_claim_failed">Не вдалося: %1$s. Опублікуйте оновлені правила Firestore</string>
 </resources>

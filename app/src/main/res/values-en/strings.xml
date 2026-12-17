@@ -521,4 +521,6 @@
     <string name="adm_maint_title">Maintenance</string>
     <string name="adm_maint_text">The app is temporarily unavailable. Please try again later.</string>
     <string name="adm_reg_closed">Registration is temporarily closed</string>
+    <string name="adm_claimed">You are now the administrator</string>
+    <string name="adm_claim_failed">Failed: %1$s. Publish the updated Firestore rules</string>
 </resources>

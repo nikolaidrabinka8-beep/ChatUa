@@ -92,9 +92,10 @@ class AdminBackend(private val backend: FirebaseBackend, private val scope: Coro
         _unreadAdmin.value = 0
         val d = db ?: return
         if (uid == null) return
-        regs += d.collection("config").document("admins").addSnapshotListener { s, _ ->
+        regs += d.collection("config").document("admins").addSnapshotListener { s, err ->
+            if (err != null) return@addSnapshotListener
             val exists = s?.exists() == true
-            _adminsExist.value = exists || s == null
+            _adminsExist.value = exists
             val admin = (s?.get("uids") as? List<*>)?.contains(uid) == true
             _isAdmin.value = admin
             if (admin) listenTickets()
@@ -121,12 +122,16 @@ class AdminBackend(private val backend: FirebaseBackend, private val scope: Coro
         getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
 
     // ---------- Роль админа ----------
-    suspend fun claimAdmin(): Boolean {
-        val me = backend.user.value ?: return false
-        val d = db ?: return false
+    /** Возвращает null при успехе, иначе текст ошибки. */
+    suspend fun claimAdmin(): String? {
+        val me = backend.user.value ?: return "no user"
+        val d = db ?: return "no db"
         return runCatching {
             d.collection("config").document("admins").set(mapOf("uids" to listOf(me.uid))).await()
-        }.isSuccess
+            _isAdmin.value = true
+            _adminsExist.value = true
+            listenTickets()
+        }.exceptionOrNull()?.let { it.message ?: it.toString() }
     }
 
     // ---------- Настройки приложения ----------
