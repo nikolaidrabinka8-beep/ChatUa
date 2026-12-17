@@ -33,7 +33,7 @@ data class AdminStats(val users: Long, val openTickets: Long)
 
 /**
  * Администрирование приложения без серверных функций: роль админа — документ config/admins,
- * настройки — config/app, FAQ — faq/*, поддержка — support/{uid}/msgs, баны — users/{uid}.banned.
+ * настройки — config/app, FAQ — faq (коллекция), поддержка — support/{uid}/msgs, баны — users/{uid}.banned.
  * Все права проверяют правила Firestore.
  */
 class AdminBackend(private val backend: FirebaseBackend, private val scope: CoroutineScope) {
