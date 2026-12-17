@@ -18,12 +18,12 @@ service cloud.firestore {
         && (!('username' in request.resource.data)
             || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
       // Администратор приложения: блокировка и разблокировка.
-      allow update: if isAdmin()
+      allow update: if isAppAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned']);
     }
 
     // ---------- Администрирование приложения ----------
-    function isAdmin() {
+    function isAppAdmin() {
       return request.auth != null
         && exists(/databases/$(database)/documents/config/admins)
         && request.auth.uid in get(/databases/$(database)/documents/config/admins).data.uids;
@@ -34,26 +34,26 @@ service cloud.firestore {
       // Пока админов нет — первый может занять роль; потом менять может только админ.
       allow create: if request.auth != null
         && request.resource.data.uids == [request.auth.uid];
-      allow update: if isAdmin();
+      allow update: if isAppAdmin();
     }
 
     match /config/app {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAppAdmin();
     }
 
     match /faq/{id} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow write: if isAppAdmin();
     }
 
     match /support/{uid} {
-      allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow read, write: if request.auth != null && (request.auth.uid == uid || isAppAdmin());
       match /msgs/{mid} {
-        allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+        allow read: if request.auth != null && (request.auth.uid == uid || isAppAdmin());
         allow create: if request.auth != null
           && ((request.auth.uid == uid && request.resource.data.from == request.auth.uid)
-              || (isAdmin() && request.resource.data.from == 'admin'));
+              || (isAppAdmin() && request.resource.data.from == 'admin'));
       }
     }
 
