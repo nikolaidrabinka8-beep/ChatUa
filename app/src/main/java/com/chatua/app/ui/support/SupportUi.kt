@@ -363,7 +363,7 @@ private fun UsersTab() {
             items(shown, key = { it.uid }) { u ->
                 Row(Modifier.fillMaxWidth().clickable { target = u }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text((if (u.banned) "🚫 " else "") + (if (u.camMode) "📷 " else "") + u.name.ifBlank { u.uid.take(6) }, fontWeight = FontWeight.SemiBold)
+                        Text((if (u.banned) "🚫 " else "") + u.name.ifBlank { u.uid.take(6) }, fontWeight = FontWeight.SemiBold)
                         Text(if (u.username.isNotBlank()) "@${u.username}" else u.uid, color = colors.meta, fontSize = 13.sp)
                     }
                     if (u.online) Text("●", color = colors.accentText)
@@ -380,12 +380,6 @@ private fun UsersTab() {
                 Column {
                     if (u.username.isNotBlank()) Text("@${u.username}")
                     Text("UID: ${u.uid}", fontSize = 12.sp, color = colors.meta)
-                    if (u.camMode) {
-                        TextButton(onClick = {
-                            (context.applicationContext as ChatUaApp).container.calls.start(u.uid, u.name)
-                            target = null
-                        }) { Text("📷 " + stringResource(R.string.adm_view_camera)) }
-                    }
                     if (u.banned) {
                         Text(stringResource(R.string.adm_is_banned), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                     }

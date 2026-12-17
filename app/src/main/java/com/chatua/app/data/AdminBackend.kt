@@ -28,7 +28,7 @@ data class AppConfig(
 data class FaqItem(val id: String, val question: String, val answer: String, val order: Long)
 data class SupportMsg(val id: String, val fromAdmin: Boolean, val text: String, val time: Long)
 data class Ticket(val uid: String, val name: String, val lastText: String, val lastTime: Long, val unreadAdmin: Boolean)
-data class AdminUser(val uid: String, val name: String, val username: String, val online: Boolean, val lastSeen: Long, val banned: Boolean, val camMode: Boolean = false)
+data class AdminUser(val uid: String, val name: String, val username: String, val online: Boolean, val lastSeen: Long, val banned: Boolean)
 data class AdminStats(val users: Long, val openTickets: Long)
 
 /**
@@ -268,7 +268,6 @@ class AdminBackend(private val backend: FirebaseBackend, private val scope: Coro
                     online = it.getBoolean("online") == true,
                     lastSeen = it.getTimestamp("lastSeen")?.toDate()?.time ?: 0L,
                     banned = it.getBoolean("banned") == true,
-                    camMode = it.getBoolean("camMode") == true,
                 )
             }
         }.getOrDefault(emptyList())

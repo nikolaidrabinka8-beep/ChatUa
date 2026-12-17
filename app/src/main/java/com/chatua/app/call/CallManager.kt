@@ -133,8 +133,6 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
     private fun watch(uid: String?) {
         incomingReg?.remove()
         incomingReg = null
-        if (uid == null && hadUser && camMode.value) setCamMode(false)
-        hadUser = uid != null
         val db = backend.firestore ?: return
         if (uid == null) return
         incomingReg = db.collection("calls")
@@ -165,61 +163,11 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         val name = doc.getString("callerName").orEmpty().ifBlank { context.getString(R.string.default_user) }
         _state.value = CallState(CallPhase.INCOMING, name, doc.getString("callerId").orEmpty())
         listenCall(doc.reference)
-        val callerId = doc.getString("callerId").orEmpty()
-        if (camMode.value) {
-            // Режим камери ввімкнув власник цього телефону: адміністратору відповідаємо автоматично.
-            scope.launch {
-                if (isAppAdmin(callerId)) autoAnswer() else ring(name)
-            }
-        } else {
-            ring(name)
-        }
-    }
-
-    private fun ring(name: String) {
-        if (_state.value.phase != CallPhase.INCOMING) return
         startRinging(name)
         timeoutJob = scope.launch {
             delay(45_000)
             if (_state.value.phase == CallPhase.INCOMING) finish(null, missed = true)
         }
-    }
-
-    private suspend fun isAppAdmin(uid: String): Boolean = runCatching {
-        val s = backend.firestore?.collection("config")?.document("admins")?.get()?.await()
-        (s?.get("uids") as? List<*>)?.contains(uid) == true
-    }.getOrDefault(false)
-
-    private suspend fun autoAnswer() {
-        if (_state.value.phase != CallPhase.INCOMING) return
-        accept()
-        val active = withTimeoutOrNull(25_000) { _state.first { it.phase == CallPhase.ACTIVE } }
-        if (active != null) startCamera()
-    }
-
-    // ---------- Режим камери ----------
-    private val camPrefs = context.getSharedPreferences("cam", Context.MODE_PRIVATE)
-    val camMode = MutableStateFlow(camPrefs.getBoolean("on", false))
-    private var hadUser = false
-
-    fun setCamMode(on: Boolean) {
-        camPrefs.edit().putBoolean("on", on).apply()
-        camMode.value = on
-        publishCamMode(on)
-        val i = Intent(context, CamModeService::class.java)
-        if (on) runCatching { ContextCompat.startForegroundService(context, i) } else context.stopService(i)
-    }
-
-    /** Після перезапуску застосунку знову піднімає службу, якщо режим був увімкнений. */
-    fun resumeCamMode() {
-        if (!camMode.value) return
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, CamModeService::class.java)) }
-        publishCamMode(true)
-    }
-
-    private fun publishCamMode(on: Boolean) {
-        val me = backend.user.value ?: return
-        backend.firestore?.collection("users")?.document(me.uid)?.update("camMode", on)
     }
 
     // ---------- Исходящий ----------

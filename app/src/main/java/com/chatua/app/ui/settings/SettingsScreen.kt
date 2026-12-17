@@ -194,51 +194,6 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: 
                         SwitchLine(stringResource(R.string.priv_typing), showTyping, vm::setShowTyping, stringResource(R.string.priv_typing_desc))
                         SwitchLine(stringResource(R.string.priv_read), sendRead, vm::setSendReadReceipts, stringResource(R.string.priv_read_desc))
                         SwitchLine(stringResource(R.string.priv_links), linkPreviews, vm::setLinkPreviews, stringResource(R.string.priv_links_desc))
-                        if (cloudUser != null) {
-                            val calls = (context.applicationContext as com.chatua.app.ChatUaApp).container.calls
-                            val camOn by calls.camMode.collectAsStateWithLifecycle()
-                            var camDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                            val camPerms = androidx.activity.compose.rememberLauncherForActivityResult(
-                                androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-                            ) { res ->
-                                if (res[android.Manifest.permission.CAMERA] == true && res[android.Manifest.permission.RECORD_AUDIO] == true) {
-                                    calls.setCamMode(true)
-                                }
-                            }
-                            SwitchLine(
-                                stringResource(R.string.cam_mode),
-                                camOn,
-                                { on ->
-                                    if (on) {
-                                        val need = buildList {
-                                            add(android.Manifest.permission.CAMERA)
-                                            add(android.Manifest.permission.RECORD_AUDIO)
-                                            if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                        camPerms.launch(need.toTypedArray())
-                                    } else {
-                                        camDialog = true
-                                    }
-                                },
-                                stringResource(if (camOn) R.string.cam_mode_on else R.string.cam_mode_off),
-                            )
-                            if (camDialog) {
-                                androidx.compose.material3.AlertDialog(
-                                    onDismissRequest = { camDialog = false },
-                                    title = { Text(stringResource(R.string.cam_mode)) },
-                                    text = { Text(stringResource(R.string.cam_dialog_off)) },
-                                    confirmButton = {
-                                        androidx.compose.material3.TextButton(onClick = {
-                                            camDialog = false
-                                            calls.setCamMode(false)
-                                        }) { Text(stringResource(R.string.cam_turn_off)) }
-                                    },
-                                    dismissButton = {
-                                        androidx.compose.material3.TextButton(onClick = { camDialog = false }) { Text(stringResource(R.string.cancel)) }
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
                 SettingsRow(

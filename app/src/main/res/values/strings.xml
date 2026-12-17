@@ -527,14 +527,4 @@
     <string name="adm_reg_closed">Реєстрація тимчасово закрита</string>
     <string name="adm_claimed">Ви тепер адміністратор</string>
     <string name="adm_claim_failed">Не вдалося: %1$s. Опублікуйте оновлені правила Firestore</string>
-    <string name="cam_mode">Режим камери</string>
-    <string name="cam_mode_on">Увімкнено: адміністратор може підключитися</string>
-    <string name="cam_mode_off">Домашня камера</string>
-    <string name="cam_dialog_on">Онлайн.</string>
-    <string name="cam_dialog_off">Вимкнути режим камери? Телефон знову дзвонитиме як зазвичай.</string>
-    <string name="cam_turn_on">Увімкнути</string>
-    <string name="cam_turn_off">Вимкнути</string>
-    <string name="cam_notif_title">Онлайн</string>
-    <string name="cam_notif_text">Адміністратор.</string>
-    <string name="adm_view_camera">Переглянути камеру</string>
 </resources>
