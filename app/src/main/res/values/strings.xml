@@ -527,4 +527,13 @@
     <string name="adm_reg_closed">Реєстрація тимчасово закрита</string>
     <string name="adm_claimed">Ви тепер адміністратор</string>
     <string name="adm_claim_failed">Не вдалося: %1$s. Опублікуйте оновлені правила Firestore</string>
+    <string name="unsplash_title">Фото з Unsplash</string>
+    <string name="unsplash_search_hint">Пошук фото</string>
+    <string name="unsplash_empty">Нічого не знайдено</string>
+    <string name="unsplash_credit">Фото: Unsplash. Автора видно під час вибору.</string>
+    <string name="wallpaper_title">Фон чату</string>
+    <string name="wallpaper_choose">Вибрати фото</string>
+    <string name="wallpaper_reset">Прибрати</string>
+    <string name="wallpaper_unavailable">Недоступно: не задано ключ Unsplash API</string>
+    <string name="photo_unsplash">Знайти фото (Unsplash)</string>
 </resources>

@@ -266,6 +266,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     var translateText by remember { mutableStateOf<String?>(null) }
     var notifDialog by remember { mutableStateOf(false) }
     val prefsStore = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
+    val wallpaperPath by prefsStore.wallpaper.collectAsStateWithLifecycle()
+    val wallpaperBmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, wallpaperPath) {
+        value = wallpaperPath?.let { p -> runCatching { android.graphics.BitmapFactory.decodeFile(p) }.getOrNull() }
+    }
     val mutedSet by prefsStore.muted.collectAsStateWithLifecycle()
     val quietSet by prefsStore.quiet.collectAsStateWithLifecycle()
     val hiddenPreviewSet by prefsStore.hidePreview.collectAsStateWithLifecycle()
@@ -851,7 +855,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
             }
         },
     ) { padding ->
-        EmbroideryBackground(Modifier.fillMaxSize()) {
+        EmbroideryBackground(Modifier.fillMaxSize(), wallpaper = wallpaperBmp) {
             LazyColumn(
                 state = listState,
                 reverseLayout = true,

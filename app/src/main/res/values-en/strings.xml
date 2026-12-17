@@ -523,4 +523,13 @@
     <string name="adm_reg_closed">Registration is temporarily closed</string>
     <string name="adm_claimed">You are now the administrator</string>
     <string name="adm_claim_failed">Failed: %1$s. Publish the updated Firestore rules</string>
+    <string name="unsplash_title">Unsplash photos</string>
+    <string name="unsplash_search_hint">Search photos</string>
+    <string name="unsplash_empty">Nothing found</string>
+    <string name="unsplash_credit">Photos by Unsplash. Author is shown when you pick one.</string>
+    <string name="wallpaper_title">Chat wallpaper</string>
+    <string name="wallpaper_choose">Choose photo</string>
+    <string name="wallpaper_reset">Remove</string>
+    <string name="wallpaper_unavailable">Unavailable: Unsplash API key is not set</string>
+    <string name="photo_unsplash">Find a photo (Unsplash)</string>
 </resources>

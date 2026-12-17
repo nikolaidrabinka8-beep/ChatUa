@@ -43,6 +43,15 @@ class ChatPrefs(context: Context) {
         prefs.edit().putString(key, set.joinToString(",")).apply()
     }
 
+    // ---------- Фон переписки (локальний файл, обране фото з Unsplash) ----------
+    private val _wallpaper = MutableStateFlow(prefs.getString("wallpaper", null))
+    val wallpaper: StateFlow<String?> = _wallpaper.asStateFlow()
+
+    fun setWallpaper(path: String?) {
+        prefs.edit().putString("wallpaper", path).apply()
+        _wallpaper.value = path
+    }
+
     private val _muted = MutableStateFlow(readSet("muted"))
     val muted: StateFlow<Set<Long>> = _muted.asStateFlow()
     private val _archived = MutableStateFlow(readSet("archived"))

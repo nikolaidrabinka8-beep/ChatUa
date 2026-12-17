@@ -22,6 +22,7 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.4"
         buildConfigField("String", "GIPHY_KEY", "\"${System.getenv("GIPHY_API_KEY") ?: ""}\"")
+        buildConfigField("String", "UNSPLASH_KEY", "\"${System.getenv("UNSPLASH_API_KEY") ?: ""}\"")
     }
 
     buildTypes {

@@ -57,6 +57,8 @@ import com.chatua.app.ui.settings.EditProfileDialog
 import com.chatua.app.ui.settings.SettingsViewModel
 import com.chatua.app.ui.theme.EmbroideryBackground
 import com.chatua.app.ui.theme.LocalChatColors
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProfileScreen(
@@ -73,6 +75,8 @@ fun ProfileScreen(
     var showEdit by remember { mutableStateOf(false) }
     var showPhotoMenu by remember { mutableStateOf(false) }
     var showGallery by remember { mutableStateOf(false) }
+    var showUnsplash by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val photoVersion by AvatarStore.version.collectAsStateWithLifecycle()
     val photoKey = cloudUser?.uid ?: AvatarStore.LOCAL
     val hasPhoto = remember(photoKey, photoVersion) { AvatarStore.has(context, photoKey) }
@@ -148,6 +152,20 @@ fun ProfileScreen(
         }
 
         cloudUser?.let { u -> if (showGallery) AvatarZoom(u.uid, name, editable = true) { showGallery = false } }
+        if (showUnsplash) {
+            com.chatua.app.ui.media.UnsplashPickerDialog(
+                onDismiss = { showUnsplash = false },
+                onPick = { photo ->
+                    showUnsplash = false
+                    scope.launch {
+                        val bytes = com.chatua.app.media.UnsplashSearch.download(photo) ?: return@launch
+                        val file = java.io.File(context.cacheDir, "unsplash_${System.currentTimeMillis()}.jpg")
+                        withContext(kotlinx.coroutines.Dispatchers.IO) { file.writeBytes(bytes) }
+                        vm.setPhoto(android.net.Uri.fromFile(file), showToast)
+                    }
+                },
+            )
+        }
         if (showPhotoMenu) {
             AlertDialog(
                 onDismissRequest = { showPhotoMenu = false },
@@ -161,6 +179,9 @@ fun ProfileScreen(
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
                             ))
                         }) { Text(stringResource(R.string.photo_change)) }
+                        if (com.chatua.app.media.UnsplashSearch.enabled) {
+                            TextButton(onClick = { showPhotoMenu = false; showUnsplash = true }) { Text(stringResource(R.string.photo_unsplash)) }
+                        }
                         if (hasPhoto) {
                             TextButton(onClick = {
                                 showPhotoMenu = false
