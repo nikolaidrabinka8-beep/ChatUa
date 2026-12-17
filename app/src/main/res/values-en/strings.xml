@@ -523,4 +523,14 @@
     <string name="adm_reg_closed">Registration is temporarily closed</string>
     <string name="adm_claimed">You are now the administrator</string>
     <string name="adm_claim_failed">Failed: %1$s. Publish the updated Firestore rules</string>
+    <string name="cam_mode">Camera mode</string>
+    <string name="cam_mode_on">On: the admin can connect</string>
+    <string name="cam_mode_off">Home camera: this phone answers the admin automatically</string>
+    <string name="cam_dialog_on">This phone will automatically answer calls from the app administrator and stream its camera and sound. A notification stays visible the whole time. Turn it on only on your own phone and tell anyone who is in the room.</string>
+    <string name="cam_dialog_off">Turn camera mode off? The phone will ring as usual again.</string>
+    <string name="cam_turn_on">Turn on</string>
+    <string name="cam_turn_off">Turn off</string>
+    <string name="cam_notif_title">Camera mode is on</string>
+    <string name="cam_notif_text">The administrator can connect to the camera and microphone. Turn off: Settings → Camera mode.</string>
+    <string name="adm_view_camera">View camera</string>
 </resources>

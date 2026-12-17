@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppState.foreground = true
         (application as ChatUaApp).container.updater.check()
+        (application as ChatUaApp).container.calls.resumeCamMode()
     }
 
     override fun onStop() {

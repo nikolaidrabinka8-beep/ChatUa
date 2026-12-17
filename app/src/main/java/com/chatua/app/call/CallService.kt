@@ -53,6 +53,7 @@ class CallService : Service() {
             ok = true
         }
         if (screen) screenReady.value = ok
+        if (!ok) stopSelf()
         return START_NOT_STICKY
     }
 

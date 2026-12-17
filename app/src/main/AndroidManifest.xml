@@ -68,6 +68,11 @@
         </service>
 
         <service
+            android:name=".call.CamModeService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+
+        <service
             android:name=".call.CallService"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaProjection|camera" />
