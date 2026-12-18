@@ -45,6 +45,7 @@ class AppContainer(context: Context) {
     val calls = com.chatua.app.call.CallManager(context.applicationContext, backend)
     val callSounds = com.chatua.app.call.CallSounds(context.applicationContext, calls)
     val admin = com.chatua.app.data.AdminBackend(backend, scope)
+    val bots = com.chatua.app.data.BotBackend(backend)
     val voice = com.chatua.app.voice.GroupVoiceManager(context.applicationContext, backend, calls)
     val p2p = com.chatua.app.p2p.P2pManager(context.applicationContext, backend, database.chatDao())
 

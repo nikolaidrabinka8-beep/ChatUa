@@ -534,4 +534,19 @@
     <string name="photo_unsplash">Find a photo (Unsplash)</string>
     <string name="wallpaper_from_gallery">From phone gallery</string>
     <string name="wallpaper_from_unsplash">Photo from Unsplash</string>
+    <string name="bf_welcome">Hi! I manage bots. Commands: /newbot, /mybots, /token, /setname, /setabouttext, /setdescription, /setcommands, /setinline, /deletebot, /help</string>
+    <string name="bf_help">Commands:\n/newbot — create a bot\n/mybots — my bots\n/token username — show/renew token\n/setname username New name\n/setabouttext username Short about\n/setdescription username Profile description\n/setcommands username\ncmd1 - desc1\ncmd2 - desc2\n/setinline username on|off\n/deletebot username</string>
+    <string name="bf_newbot_usage">Type: /create Name username_bot\nThe username must end with \'bot\', e.g. weather_demo_bot</string>
+    <string name="bf_bad_username">That username won\'t work: latin letters, digits, underscores only, and it must end with \'bot\'.</string>
+    <string name="bf_username_taken">That username is already taken, try another.</string>
+    <string name="bf_created">Done! %1$s (@%2$s) was created.\nToken (shown once, save it):\n%3$s</string>
+    <string name="bf_error">Failed: %1$s</string>
+    <string name="bf_no_bots">You don\'t have any bots yet. Create one: /newbot</string>
+    <string name="bf_token">New token for @%1$s:\n%2$s\nThe old token no longer works.</string>
+    <string name="bf_not_owner">Bot not found, or it isn\'t yours.</string>
+    <string name="bf_done">Done.</string>
+    <string name="bf_deleted">@%1$s was deleted.</string>
+    <string name="bf_unknown">I didn\'t understand that. /help for commands.</string>
+    <string name="bf_placeholder">Command, e.g. /newbot</string>
+    <string name="bf_settings_sub">Create and manage bots</string>
 </resources>

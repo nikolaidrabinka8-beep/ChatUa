@@ -78,7 +78,14 @@ import com.chatua.app.ui.theme.LocalChatColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: () -> Unit = {}, onOpenAdmin: () -> Unit = {}, vm: SettingsViewModel = viewModel()) {
+fun SettingsScreen(
+    bottomInset: Dp,
+    onOpenBlocked: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {},
+    onOpenBotFather: () -> Unit = {},
+    vm: SettingsViewModel = viewModel(),
+) {
     val mode by vm.themeMode.collectAsStateWithLifecycle()
     val accent by vm.accent.collectAsStateWithLifecycle()
     val localName by vm.userName.collectAsStateWithLifecycle()
@@ -230,6 +237,15 @@ fun SettingsScreen(bottomInset: Dp, onOpenBlocked: () -> Unit = {}, onOpenHelp: 
                         title = stringResource(R.string.set_blocked),
                         subtitle = null,
                         onClick = onOpenBlocked,
+                    )
+                }
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.Info,
+                        tint = Color(0xFF6B8CFF),
+                        title = "BotFather",
+                        subtitle = stringResource(R.string.bf_settings_sub),
+                        onClick = onOpenBotFather,
                     )
                 }
             }

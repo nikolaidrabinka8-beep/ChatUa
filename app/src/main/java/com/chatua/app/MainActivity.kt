@@ -233,6 +233,7 @@ class MainActivity : ComponentActivity() {
                                 onBlocked = { nav.navigate("blocked") },
                                 onHelp = { nav.navigate("help") },
                                 onAdmin = { nav.navigate("admin") },
+                                onBotFather = { nav.navigate("botfather") },
                             )
                         }
                         composable(
@@ -258,6 +259,7 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("help") { com.chatua.app.ui.support.HelpScreen(onBack = { nav.popBackStack() }) }
                         composable("admin") { com.chatua.app.ui.support.AdminScreen(onBack = { nav.popBackStack() }) }
+                        composable("botfather") { com.chatua.app.ui.bots.BotFatherScreen(onBack = { nav.popBackStack() }) }
                         composable(
                             route = "shared/{chatId}",
                             arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
