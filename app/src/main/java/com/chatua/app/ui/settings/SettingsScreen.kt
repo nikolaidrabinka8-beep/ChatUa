@@ -63,10 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -442,37 +439,6 @@ private fun AppearanceBlock(
             modifier = Modifier.padding(top = 6.dp),
         )
 
-        Spacer(Modifier.height(14.dp))
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val prefsStore = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
-        val wallpaper by prefsStore.wallpaper.collectAsStateWithLifecycle()
-        var showWallpaperPicker by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
-        Text(stringResource(R.string.wallpaper_title), color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!com.chatua.app.media.UnsplashSearch.enabled) {
-                Text(stringResource(R.string.wallpaper_unavailable), color = colors.meta, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-            } else {
-                TextButton(onClick = { showWallpaperPicker = true }) { Text(stringResource(R.string.wallpaper_choose)) }
-                if (wallpaper != null) {
-                    TextButton(onClick = { prefsStore.setWallpaper(null) }) { Text(stringResource(R.string.wallpaper_reset)) }
-                }
-            }
-        }
-        if (showWallpaperPicker) {
-            com.chatua.app.ui.media.UnsplashPickerDialog(
-                onDismiss = { showWallpaperPicker = false },
-                onPick = { photo ->
-                    showWallpaperPicker = false
-                    scope.launch {
-                        val bytes = com.chatua.app.media.UnsplashSearch.download(photo) ?: return@launch
-                        val file = java.io.File(context.filesDir, "wallpaper.jpg")
-                        withContext(Dispatchers.IO) { file.writeBytes(bytes) }
-                        prefsStore.setWallpaper(file.absolutePath)
-                    }
-                },
-            )
-        }
     }
 }
 

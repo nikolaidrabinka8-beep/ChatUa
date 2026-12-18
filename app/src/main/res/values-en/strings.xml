@@ -532,4 +532,6 @@
     <string name="wallpaper_reset">Remove</string>
     <string name="wallpaper_unavailable">Unavailable: Unsplash API key is not set</string>
     <string name="photo_unsplash">Find a photo (Unsplash)</string>
+    <string name="wallpaper_from_gallery">From phone gallery</string>
+    <string name="wallpaper_from_unsplash">Photo from Unsplash</string>
 </resources>

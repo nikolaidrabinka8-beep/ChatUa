@@ -266,10 +266,12 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     var translateText by remember { mutableStateOf<String?>(null) }
     var notifDialog by remember { mutableStateOf(false) }
     val prefsStore = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
-    val wallpaperPath by prefsStore.wallpaper.collectAsStateWithLifecycle()
+    val wallpapers by prefsStore.wallpapers.collectAsStateWithLifecycle()
+    val wallpaperPath = chat?.id?.let { wallpapers[it] }
     val wallpaperBmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, wallpaperPath) {
         value = wallpaperPath?.let { p -> runCatching { android.graphics.BitmapFactory.decodeFile(p) }.getOrNull() }
     }
+    var wallpaperDialog by remember { mutableStateOf(false) }
     val mutedSet by prefsStore.muted.collectAsStateWithLifecycle()
     val quietSet by prefsStore.quiet.collectAsStateWithLifecycle()
     val hiddenPreviewSet by prefsStore.hidePreview.collectAsStateWithLifecycle()
@@ -511,6 +513,14 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
             onDismiss = { ttlDialog = false },
         )
     }
+    if (wallpaperDialog && current != null) {
+        com.chatua.app.ui.media.ChatWallpaperDialog(
+            chatId = current.id,
+            hasWallpaper = wallpaperPath != null,
+            onDismiss = { wallpaperDialog = false },
+            onSet = { path -> prefsStore.setWallpaper(current.id, path); wallpaperDialog = false },
+        )
+    }
     if (confirmBlock && current != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmBlock = false },
@@ -591,6 +601,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.ttl_title)) },
                                     onClick = { moreMenu = false; ttlDialog = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.wallpaper_title)) },
+                                    onClick = { moreMenu = false; wallpaperDialog = true },
                                 )
                                 if (current.kind == ChatKind.CONTACT && !current.peerUid.isNullOrBlank()) {
                                     DropdownMenuItem(

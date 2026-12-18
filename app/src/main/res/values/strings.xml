@@ -536,4 +536,6 @@
     <string name="wallpaper_reset">Прибрати</string>
     <string name="wallpaper_unavailable">Недоступно: не задано ключ Unsplash API</string>
     <string name="photo_unsplash">Знайти фото (Unsplash)</string>
+    <string name="wallpaper_from_gallery">Із галереї телефону</string>
+    <string name="wallpaper_from_unsplash">Фото з Unsplash</string>
 </resources>

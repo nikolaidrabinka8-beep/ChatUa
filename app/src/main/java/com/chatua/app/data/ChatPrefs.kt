@@ -43,13 +43,23 @@ class ChatPrefs(context: Context) {
         prefs.edit().putString(key, set.joinToString(",")).apply()
     }
 
-    // ---------- Фон переписки (локальний файл, обране фото з Unsplash) ----------
-    private val _wallpaper = MutableStateFlow(prefs.getString("wallpaper", null))
-    val wallpaper: StateFlow<String?> = _wallpaper.asStateFlow()
+    // ---------- Фон переписки: свій файл-зображення для кожного чату окремо ----------
+    private fun readWallpapers(): Map<Long, String> = runCatching {
+        val o = JSONObject(prefs.getString("wallpapers", "{}"))
+        o.keys().asSequence().mapNotNull { k -> k.toLongOrNull()?.let { it to o.getString(k) } }.toMap()
+    }.getOrDefault(emptyMap())
 
-    fun setWallpaper(path: String?) {
-        prefs.edit().putString("wallpaper", path).apply()
-        _wallpaper.value = path
+    private val _wallpapers = MutableStateFlow(readWallpapers())
+    val wallpapers: StateFlow<Map<Long, String>> = _wallpapers.asStateFlow()
+
+    fun wallpaper(chatId: Long): String? = _wallpapers.value[chatId]
+
+    fun setWallpaper(chatId: Long, path: String?) {
+        val next = if (path == null) _wallpapers.value - chatId else _wallpapers.value + (chatId to path)
+        val o = JSONObject()
+        next.forEach { (k, v) -> o.put(k.toString(), v) }
+        prefs.edit().putString("wallpapers", o.toString()).apply()
+        _wallpapers.value = next
     }
 
     private val _muted = MutableStateFlow(readSet("muted"))
