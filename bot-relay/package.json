@@ -1,0 +1,18 @@
+{
+  "name": "chatua-bot-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сервер-ретранслятор для ботів ChatUa: приймає виклики у форматі Telegram Bot API та передає повідомлення боту через вебхук.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "firebase-admin": "^12.7.0",
+    "node-fetch": "^2.7.0"
+  }
+}
