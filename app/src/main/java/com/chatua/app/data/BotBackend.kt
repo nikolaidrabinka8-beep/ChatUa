@@ -27,9 +27,13 @@ data class Bot(
 class BotBackend(private val backend: FirebaseBackend) {
     private fun db() = backend.firestore
 
+    /** uid, під яким бот видний у users/ і з яким дружить звичайний @username-пошук і чат. */
+    fun mirrorUid(username: String) = "bot_$username"
+
     suspend fun isUsernameFree(username: String): Boolean {
         val d = db() ?: return false
-        return !d.collection("bots").document(username).get().await().exists()
+        return !d.collection("bots").document(username).get().await().exists() &&
+            !d.collection("usernames").document(username).get().await().exists()
     }
 
     suspend fun createBot(name: String, username: String): Result<String> {
@@ -39,6 +43,7 @@ class BotBackend(private val backend: FirebaseBackend) {
             val ref = d.collection("bots").document(username)
             if (ref.get().await().exists()) error("taken")
             val token = newToken(username)
+            // Спочатку bots/, щоб правила для usernames/ і users/ (перевіряють ownerUid) вже бачили цей документ.
             ref.set(
                 mapOf(
                     "ownerUid" to me.uid,
@@ -51,6 +56,12 @@ class BotBackend(private val backend: FirebaseBackend) {
                 ),
             ).await()
             ref.collection("private").document("token").set(mapOf("token" to token)).await()
+            d.collection("bot_tokens").document(token).set(mapOf("username" to username)).await()
+            val uid = mirrorUid(username)
+            d.collection("usernames").document(username).set(mapOf("uid" to uid)).await()
+            d.collection("users").document(uid).set(
+                mapOf("name" to name, "username" to username, "bio" to "", "isBot" to true),
+            ).await()
             token
         }
     }
@@ -78,14 +89,26 @@ class BotBackend(private val backend: FirebaseBackend) {
     suspend fun regenerateToken(username: String): Result<String> {
         val d = db() ?: return Result.failure(IllegalStateException("no db"))
         return runCatching {
+            val old = token(username)
             val token = newToken(username)
             d.collection("bots").document(username).collection("private").document("token").set(mapOf("token" to token)).await()
+            d.collection("bot_tokens").document(token).set(mapOf("username" to username)).await()
+            if (old != null) runCatching { d.collection("bot_tokens").document(old).delete().await() }
             token
         }
     }
 
-    suspend fun setName(username: String, name: String) = update(username, mapOf("name" to name))
-    suspend fun setAbout(username: String, about: String) = update(username, mapOf("about" to about))
+    suspend fun setName(username: String, name: String): Result<Unit> {
+        val r = update(username, mapOf("name" to name))
+        if (r.isSuccess) runCatching { mirror(username, mapOf("name" to name)) }
+        return r
+    }
+
+    suspend fun setAbout(username: String, about: String): Result<Unit> {
+        val r = update(username, mapOf("about" to about))
+        if (r.isSuccess) runCatching { mirror(username, mapOf("bio" to about)) }
+        return r
+    }
     suspend fun setDescription(username: String, description: String) = update(username, mapOf("description" to description))
     suspend fun setInline(username: String, on: Boolean) = update(username, mapOf("inline" to on))
 
@@ -103,6 +126,11 @@ class BotBackend(private val backend: FirebaseBackend) {
     suspend fun deleteBot(username: String): Result<Unit> {
         val d = db() ?: return Result.failure(IllegalStateException("no db"))
         return runCatching {
+            // Дзеркала знімаємо, поки bots/{username} ще існує (правила перевіряють ownerUid саме там).
+            val old = token(username)
+            runCatching { d.collection("users").document(mirrorUid(username)).delete().await() }
+            runCatching { d.collection("usernames").document(username).delete().await() }
+            if (old != null) runCatching { d.collection("bot_tokens").document(old).delete().await() }
             d.collection("bots").document(username).collection("private").document("token").delete().await()
             d.collection("bots").document(username).delete().await()
         }
@@ -111,6 +139,11 @@ class BotBackend(private val backend: FirebaseBackend) {
     private suspend fun update(username: String, fields: Map<String, Any?>): Result<Unit> {
         val d = db() ?: return Result.failure(IllegalStateException("no db"))
         return runCatching { d.collection("bots").document(username).set(fields, SetOptions.merge()).await() }
+    }
+
+    private suspend fun mirror(username: String, fields: Map<String, Any?>) {
+        val d = db() ?: return
+        d.collection("users").document(mirrorUid(username)).set(fields, SetOptions.merge()).await()
     }
 
     private fun toBot(username: String, data: Map<String, Any?>?): Bot? {

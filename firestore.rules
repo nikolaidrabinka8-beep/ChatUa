@@ -20,6 +20,17 @@ service cloud.firestore {
       // Администратор приложения: блокировка и разблокировка.
       allow update: if isAppAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned']);
+
+      // Дзеркало профілю бота (uid виду bot_<username>), щоб його можна було знайти й написати
+      // йому, як звичайній людині. Керує лише власник бота з bots/{username}.
+      allow create, update: if request.auth != null
+        && 'username' in request.resource.data
+        && uid == 'bot_' + request.resource.data.username
+        && get(/databases/$(database)/documents/bots/$(request.resource.data.username)).data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+        && 'username' in resource.data
+        && uid == 'bot_' + resource.data.username
+        && get(/databases/$(database)/documents/bots/$(resource.data.username)).data.ownerUid == request.auth.uid;
     }
 
     // ---------- Администрирование приложения ----------
@@ -65,6 +76,16 @@ service cloud.firestore {
       }
     }
 
+    // Пошук бота за токеном для сервера-ретранслятора: він ходить через Admin SDK, тому
+    // правила на нього не діють — ця колекція взагалі не читається зі звичайного клієнта.
+    match /bot_tokens/{token} {
+      allow read: if false;
+      allow create: if request.auth != null
+        && get(/databases/$(database)/documents/bots/$(request.resource.data.username)).data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+        && get(/databases/$(database)/documents/bots/$(resource.data.username)).data.ownerUid == request.auth.uid;
+    }
+
     match /support/{uid} {
       allow read, write: if request.auth != null && (request.auth.uid == uid || isAppAdmin());
       match /msgs/{mid} {
@@ -104,6 +125,14 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == name;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+
+      // Резерв імені бота: пише лише власник бота з bots/{name}.
+      allow create: if request.auth != null
+        && request.resource.data.uid == 'bot_' + name
+        && get(/databases/$(database)/documents/bots/$(name)).data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+        && resource.data.uid == 'bot_' + name
+        && get(/databases/$(database)/documents/bots/$(name)).data.ownerUid == request.auth.uid;
     }
 
     // ---------- Роли в группах и каналах ----------
