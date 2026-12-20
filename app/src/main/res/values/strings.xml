@@ -538,19 +538,4 @@
     <string name="photo_unsplash">Знайти фото (Unsplash)</string>
     <string name="wallpaper_from_gallery">Із галереї телефону</string>
     <string name="wallpaper_from_unsplash">Фото з Unsplash</string>
-    <string name="bf_welcome">Привіт! Я керую ботами. Команди: /newbot, /mybots, /token, /setname, /setabouttext, /setdescription, /setcommands, /setinline, /deletebot, /help</string>
-    <string name="bf_help">Команди:\n/newbot — створити бота\n/mybots — мої боти\n/token username — показати/оновити токен\n/setname username Нова назва\n/setabouttext username Короткий опис\n/setdescription username Опис у профілі\n/setcommands username\ncmd1 - опис1\ncmd2 - опис2\n/setinline username on|off\n/deletebot username</string>
-    <string name="bf_newbot_usage">Напишіть: /create Назва username_бота\nUsername має закінчуватися на «bot», напр. weather_demo_bot</string>
-    <string name="bf_bad_username">Таке ім\'я не підходить: лише латиниця, цифри, підкреслення, і обов\'язково закінчення на «bot».</string>
-    <string name="bf_username_taken">Це ім\'я вже зайняте, спробуйте інше.</string>
-    <string name="bf_created">Готово! %1$s (@%2$s) створено.\nТокен (більше не покажу, збережіть):\n%3$s</string>
-    <string name="bf_error">Не вдалося: %1$s</string>
-    <string name="bf_no_bots">У вас поки немає ботів. Створіть: /newbot</string>
-    <string name="bf_token">Новий токен для @%1$s:\n%2$s\nСтарий токен більше не діє.</string>
-    <string name="bf_not_owner">Бот не знайдений, або він не ваш.</string>
-    <string name="bf_done">Готово.</string>
-    <string name="bf_deleted">Бот @%1$s видалений.</string>
-    <string name="bf_unknown">Не зрозумів. /help — список команд.</string>
-    <string name="bf_placeholder">Команда, напр. /newbot</string>
-    <string name="bf_settings_sub">Створення й керування ботами</string>
 </resources>

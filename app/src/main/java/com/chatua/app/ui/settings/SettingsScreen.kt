@@ -83,7 +83,6 @@ fun SettingsScreen(
     onOpenBlocked: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
     onOpenAdmin: () -> Unit = {},
-    onOpenBotFather: () -> Unit = {},
     vm: SettingsViewModel = viewModel(),
 ) {
     val mode by vm.themeMode.collectAsStateWithLifecycle()
@@ -237,15 +236,6 @@ fun SettingsScreen(
                         title = stringResource(R.string.set_blocked),
                         subtitle = null,
                         onClick = onOpenBlocked,
-                    )
-                }
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Filled.Info,
-                        tint = Color(0xFF6B8CFF),
-                        title = "BotFather",
-                        subtitle = stringResource(R.string.bf_settings_sub),
-                        onClick = onOpenBotFather,
                     )
                 }
             }
