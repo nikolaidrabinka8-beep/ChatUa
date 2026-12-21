@@ -302,6 +302,8 @@
     <string name="banned_title">Banned</string>
     <string name="unban">Unban</string>
     <string name="ttl_title">Auto-delete</string>
+    <string name="anon_admins_title">Anonymous admins</string>
+    <string name="anon_admins_hint">Admin messages are signed with the group's name instead of their own</string>
     <string name="ttl_hint">Messages disappear after the chosen time since sending — for all participants.</string>
     <string name="ttl_off">Off</string>
     <string name="ttl_hour">1 hour</string>

@@ -69,6 +69,8 @@ data class ChatEntity(
     val ttl: Int = 0,
     /** Темы группы: JSON {id: название}. */
     val topics: String = "",
+    /** Якщо увімкнено — повідомлення адмінів підписуються іменем групи, а не особистим. */
+    val anonAdmins: Boolean = false,
 )
 
 @Entity(
@@ -117,6 +119,8 @@ data class MessageEntity(
     val senderUid: String? = null,
     /** Тема группы, в которой написано сообщение (пусто — «Загальне»). */
     val topic: String = "",
+    /** Написано админом в режиме «Анонимный админ»: показываем имя группы вместо личного. */
+    val anon: Boolean = false,
 )
 
 /** Закреплённые сообщения группы/канала: JSON-массив [{"id":...,"text":...}], от старых к новым. */
@@ -197,3 +201,6 @@ fun ChatEntity.canSendMedia(): Boolean =
 
 fun ChatEntity.canInvite(): Boolean =
     isGroupLike && (can(Rights.INVITE) || (kind == ChatKind.GROUP && (memberPerms and MemberPerms.ADD) != 0))
+
+/** Включён ли для меня сейчас режим «Анонимний адмін» (я — адмін групи, де він увімкнений). */
+fun ChatEntity.anonNow(): Boolean = kind == ChatKind.GROUP && anonAdmins && isAdmin

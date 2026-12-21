@@ -1044,9 +1044,9 @@ private fun MessageBubble(
                     .combinedClickable(onClick = { if (selectionMode) onToggleSelect() }, onLongClick = { if (selectionMode) onToggleSelect() else menu = true }),
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                    if (showSender && !message.isOutgoing && !message.senderName.isNullOrBlank()) {
+                    if (showSender && !message.isOutgoing && (message.anon || !message.senderName.isNullOrBlank())) {
                         Text(
-                            message.senderName.orEmpty(),
+                            if (message.anon) current?.title.orEmpty() else message.senderName.orEmpty(),
                             color = colors.accentText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,

@@ -71,6 +71,7 @@ class GroupInfoViewModel(app: Application, saved: SavedStateHandle) : AndroidVie
     fun remove(uid: String, onDone: (String?) -> Unit, banName: String? = null) = run(onDone) { backend.removeMember(it, uid, banName) }
     fun unban(uid: String, onDone: (String?) -> Unit) = run(onDone) { backend.unban(it, uid) }
     fun setTtl(seconds: Int, onDone: (String?) -> Unit) = run(onDone) { backend.setTtl(it, seconds) }
+    fun setAnonAdmins(on: Boolean, onDone: (String?) -> Unit) = run(onDone) { backend.setAnonAdmins(it, on) }
     fun setAdmin(uid: String, rights: Int?, onDone: (String?) -> Unit) = run(onDone) { backend.setAdmin(it, uid, rights) }
     fun transfer(uid: String, onDone: (String?) -> Unit) = run(onDone) { backend.transferOwnership(it, uid) }
     fun setPerms(perms: Int, onDone: (String?) -> Unit) = run(onDone) { backend.setMemberPerms(it, perms) }

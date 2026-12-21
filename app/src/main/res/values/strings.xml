@@ -306,6 +306,8 @@
     <string name="banned_title">Заблоковані</string>
     <string name="unban">Розблокувати</string>
     <string name="ttl_title">Автовидалення</string>
+    <string name="anon_admins_title">Анонімний адмін</string>
+    <string name="anon_admins_hint">Повідомлення адмінів підписуються іменем групи, без особистого імені</string>
     <string name="ttl_hint">Повідомлення зникатимуть через обраний час після відправлення — в усіх учасників.</string>
     <string name="ttl_off">Вимкнено</string>
     <string name="ttl_hour">1 година</string>

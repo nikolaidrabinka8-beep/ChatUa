@@ -209,6 +209,25 @@ fun GroupInfoScreen(onBack: () -> Unit, onLeft: () -> Unit, onOpenUser: (String,
                 Spacer(Modifier.height(12.dp))
             }
 
+            if (canEditInfo && c.kind == ChatKind.GROUP) {
+                Card {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.anon_admins_title), fontSize = 16.sp)
+                            Text(stringResource(R.string.anon_admins_hint), color = colors.meta, fontSize = 12.sp)
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = c.anonAdmins,
+                            onCheckedChange = { vm.setAnonAdmins(it, done) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
             if (desc != null) {
                 Card {
                     Column(Modifier.padding(16.dp)) {

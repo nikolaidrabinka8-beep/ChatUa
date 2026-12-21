@@ -246,6 +246,8 @@ service cloud.firestore {
         || (changed.hasOnly(['ttl']) && right(old, 'changeInfo'))
         // Темы группы.
         || (changed.hasOnly(['topics']) && right(old, 'changeInfo'))
+        // Анонимный админ.
+        || (changed.hasOnly(['anonAdmins']) && right(old, 'changeInfo'))
         || (changed.hasOnly(['banned']) && right(old, 'ban'))
         // Публичное имя — только владелец.
         || (changed.hasOnly(['publicName']) && isOwner(old))

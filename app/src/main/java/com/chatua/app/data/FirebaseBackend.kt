@@ -394,6 +394,7 @@ class FirebaseBackend(
             val pinnedText = pinsList.lastOrNull()?.text.orEmpty()
             val publicName = doc.getString("publicName").orEmpty()
             val ttl = (doc.getLong("ttl") ?: 0L).toInt()
+            val anonAdmins = doc.getBoolean("anonAdmins") ?: false
             val topicsJson = org.json.JSONObject((doc.get("topics") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }).toString().let { if (it == "{}") "" else it }
 
             val readAt = doc.get("readAt") as? Map<*, *>
@@ -425,6 +426,7 @@ class FirebaseBackend(
                         pinnedText = pinnedText,
                         pinsJson = pinsJson,
                         publicName = publicName,
+                        anonAdmins = anonAdmins,
                     )
                 )
             } else {
@@ -445,6 +447,7 @@ class FirebaseBackend(
                         pinnedText = pinnedText,
                         pinsJson = pinsJson,
                         publicName = publicName,
+                        anonAdmins = anonAdmins,
                         readAt = maxOf(existing.readAt, myRead),
                         peerReadAt = maxOf(existing.peerReadAt, peerRead),
                     )
@@ -648,6 +651,7 @@ class FirebaseBackend(
                         durationMs = durationMs,
                         senderName = doc.getString("senderName"),
                         topic = doc.getString("topic").orEmpty(),
+                        anon = doc.getBoolean("anon") ?: false,
                     )
                 )
                 // Уведомление — после сохранения и под защитой: его сбой не должен терять сообщение.
@@ -659,7 +663,8 @@ class FirebaseBackend(
                             Regex("(?<![A-Za-z0-9_])@" + Regex.escape(myName) + "(?![A-Za-z0-9_])", RegexOption.IGNORE_CASE).containsMatchIn(text)
                         // Упоминание пробивает «без звука».
                         chat?.takeIf { !chatPrefs.isMuted(it.id) || mentioned }?.remoteId?.let { remote ->
-                            val shown = if (chat.kind == ChatKind.GROUP) "${doc.getString("senderName").orEmpty()}: $text" else text
+                            val authorLabel = if (doc.getBoolean("anon") == true) chat.title else doc.getString("senderName").orEmpty()
+                            val shown = if (chat.kind == ChatKind.GROUP) "$authorLabel: $text" else text
                             Notifier.showMessage(
                                 context, settings, remote, chat.title, com.chatua.app.text.Markup.strip(shown),
                                 silent = chatPrefs.isQuiet(chat.id) && !mentioned,
@@ -749,6 +754,7 @@ class FirebaseBackend(
 
         val replyAuthor = reply?.let { if (it.isOutgoing) me.name else (it.senderName ?: chat.title) }
         val replyText = (replyFragment?.takeIf { it.isNotBlank() } ?: reply?.text)?.take(160)
+        val anonNow = chat.anonNow()
 
         dao.insertMessage(
             MessageEntity(
@@ -761,7 +767,9 @@ class FirebaseBackend(
                 replyAuthor = replyAuthor,
                 replyText = replyText,
                 mediaType = mediaType,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
+                senderName = if (anonNow) null else if (chat.kind == ChatKind.GROUP) me.name else null,
+                anon = anonNow,
+                topic = topicFor(chat.id),
                 forwardFrom = forwardFrom,
                 fileName = payload,
             )
@@ -779,7 +787,7 @@ class FirebaseBackend(
             "text" to wire,
             "timestamp" to FieldValue.serverTimestamp(),
         )
-        if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
+        if (anonNow) data["anon"] = true else if (chat.kind == ChatKind.GROUP) data["senderName"] = me.name
         data["topic"] = topicFor(chat.id)
         if (mediaType != MediaType.TEXT) data["mediaType"] = mediaType
         if (forwardFrom != null) data["forwardFrom"] = forwardFrom
@@ -810,12 +818,15 @@ class FirebaseBackend(
         val now = System.currentTimeMillis()
         val label = mediaLabel(type, durationMs)
         val stored = MediaFiles.store(context, ref.id, type, bytes)
+        val anonNow = chat.anonNow()
 
         dao.insertMessage(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath, durationMs = durationMs,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
+                senderName = if (anonNow) null else if (chat.kind == ChatKind.GROUP) me.name else null,
+                anon = anonNow,
+                topic = topicFor(chat.id),
                 forwardFrom = forwardFrom,
             )
         )
@@ -825,8 +836,9 @@ class FirebaseBackend(
         ref.set(
             mapOf<String, Any>(
                 "senderId" to me.uid,
-                "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+                "senderName" to if (anonNow) "" else if (chat.kind == ChatKind.GROUP) me.name else "",
             "topic" to topicFor(chat.id),
+                "anon" to anonNow,
                 "text" to label,
                 "timestamp" to FieldValue.serverTimestamp(),
                 "mediaType" to type,
@@ -1011,18 +1023,22 @@ class FirebaseBackend(
         val label = fileLabel(type, name)
         val stored = MediaFiles.store(context, ref.id, type, bytes, MediaFiles.extOf(name))
         val chunks = if (bytes.size <= MAX_MEDIA_BYTES) 0 else (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
+        val anonNow = chat.anonNow()
         dao.insertMessage(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = stored.absolutePath,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
+                senderName = if (anonNow) null else if (chat.kind == ChatKind.GROUP) me.name else null,
+                anon = anonNow,
+                topic = topicFor(chat.id),
                 forwardFrom = forwardFrom, fileName = name, fileSize = bytes.size.toLong(), chunks = chunks,
             )
         )
         dao.updateLast(chat.id, label, now, 0)
         val data = mutableMapOf<String, Any>(
             "senderId" to me.uid,
-            "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+            "senderName" to if (anonNow) "" else if (chat.kind == ChatKind.GROUP) me.name else "",
+            "anon" to anonNow,
             "topic" to topicFor(chat.id),
             "text" to label,
             "timestamp" to FieldValue.serverTimestamp(),
@@ -1065,11 +1081,14 @@ class FirebaseBackend(
         }
         val now = System.currentTimeMillis()
         val label = fileLabel(type, name)
+        val anonNow = chat.anonNow()
         dao.insertMessage(
             MessageEntity(
                 chatId = chat.id, text = label, timestamp = now, isOutgoing = true, remoteId = ref.id,
                 mediaType = type, mediaPath = outFile.absolutePath,
-                senderName = if (chat.kind == ChatKind.GROUP) me.name else null, topic = topicFor(chat.id),
+                senderName = if (anonNow) null else if (chat.kind == ChatKind.GROUP) me.name else null,
+                anon = anonNow,
+                topic = topicFor(chat.id),
                 fileName = name, fileSize = size, chunks = -1,
             )
         )
@@ -1078,7 +1097,8 @@ class FirebaseBackend(
         ref.set(
             mapOf<String, Any>(
                 "senderId" to me.uid,
-                "senderName" to if (chat.kind == ChatKind.GROUP) me.name else "",
+                "senderName" to if (anonNow) "" else if (chat.kind == ChatKind.GROUP) me.name else "",
+                "anon" to anonNow,
             "topic" to topicFor(chat.id),
                 "text" to label,
                 "timestamp" to FieldValue.serverTimestamp(),
@@ -1443,6 +1463,10 @@ class FirebaseBackend(
 
     suspend fun setTopics(chat: ChatEntity, topics: List<Pair<String, String>>): String? =
         updateChatDoc(chat, mapOf("topics" to topics.associate { it.first to it.second }))
+
+    // ---------- Анонимный админ ----------
+    suspend fun setAnonAdmins(chat: ChatEntity, on: Boolean): String? =
+        updateChatDoc(chat, mapOf("anonAdmins" to on))
 
     // ---------- Автоудаление ----------
     suspend fun setTtl(chat: ChatEntity, seconds: Int): String? {
