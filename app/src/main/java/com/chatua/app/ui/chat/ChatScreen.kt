@@ -914,6 +914,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                 },
                                 onPin = { vm.pin(message) },
                                 showSender = current?.kind == ChatKind.GROUP,
+                                chatTitle = current?.title.orEmpty(),
                                 linkPreviews = linkPreviewsOn,
                                 modifier = Modifier.animateItem(),
                                 canDelete = message.isOutgoing || message.remoteId == null ||
@@ -987,6 +988,7 @@ private fun MessageBubble(
     pinState: Int,
     onPin: () -> Unit,
     showSender: Boolean,
+    chatTitle: String = "",
     canDelete: Boolean,
     linkPreviews: Boolean,
     modifier: Modifier = Modifier,
@@ -1046,7 +1048,7 @@ private fun MessageBubble(
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     if (showSender && !message.isOutgoing && (message.anon || !message.senderName.isNullOrBlank())) {
                         Text(
-                            if (message.anon) current?.title.orEmpty() else message.senderName.orEmpty(),
+                            if (message.anon) chatTitle else message.senderName.orEmpty(),
                             color = colors.accentText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
