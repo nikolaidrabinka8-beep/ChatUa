@@ -189,9 +189,14 @@ class ChatViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         viewModelScope.launch { backend.setTtl(c, seconds) }
     }
 
-    fun pin(message: MessageEntity?) {
+    fun pin(message: MessageEntity) {
         val c = chat.value ?: return
-        viewModelScope.launch { backend.setPinned(c, message) }
+        viewModelScope.launch { backend.togglePinned(c, message) }
+    }
+
+    fun unpin(id: String) {
+        val c = chat.value ?: return
+        viewModelScope.launch { backend.unpin(c, id) }
     }
 
     fun edit(message: MessageEntity, text: String) {

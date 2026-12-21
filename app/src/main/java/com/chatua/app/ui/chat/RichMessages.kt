@@ -52,18 +52,38 @@ import kotlin.coroutines.resume
 
 /** Опросы, геопозиция и контакты: данные лежат в `fileName` сообщения (JSON или «lat,lon»). */
 object Rich {
-    data class Poll(val question: String, val options: List<String>, val multi: Boolean)
+    data class Poll(
+        val question: String,
+        val options: List<String>,
+        val multi: Boolean,
+        /** Вікторина: один правильний варіант, після голосу показуємо правильну/хибну відповідь і пояснення. */
+        val quiz: Boolean = false,
+        val correctIndex: Int = -1,
+        val explanation: String = "",
+    )
 
     fun encodePoll(p: Poll): String = JSONObject().apply {
         put("q", p.question)
         put("o", JSONArray(p.options))
         put("m", p.multi)
+        if (p.quiz) {
+            put("quiz", true)
+            put("c", p.correctIndex)
+            if (p.explanation.isNotBlank()) put("e", p.explanation)
+        }
     }.toString()
 
     fun decodePoll(json: String?): Poll? = runCatching {
         val o = JSONObject(json.orEmpty())
         val arr = o.getJSONArray("o")
-        Poll(o.getString("q"), (0 until arr.length()).map { arr.getString(it) }, o.optBoolean("m"))
+        Poll(
+            o.getString("q"),
+            (0 until arr.length()).map { arr.getString(it) },
+            o.optBoolean("m"),
+            quiz = o.optBoolean("quiz"),
+            correctIndex = o.optInt("c", -1),
+            explanation = o.optString("e"),
+        )
     }.getOrNull()
 
     fun encodeContact(uid: String, name: String): String =
@@ -128,30 +148,50 @@ fun PollContent(
     val votes = Rich.votes(message.reactions)
     val total = votes.size
     val mine = myUid?.let { votes[it] }.orEmpty()
+    val answered = poll.quiz && mine.isNotEmpty()
     Column(Modifier.widthIn(min = 220.dp)) {
-        Text("📊 " + poll.question, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+        Text((if (poll.quiz) "❓ " else "📊 ") + poll.question, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
         Text(
-            stringResource(if (poll.multi) R.string.poll_multi else R.string.poll_single),
+            stringResource(if (poll.quiz) R.string.poll_quiz else if (poll.multi) R.string.poll_multi else R.string.poll_single),
             fontSize = 12.sp, color = textColor.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 6.dp),
         )
         poll.options.forEachIndexed { i, opt ->
             val count = votes.values.count { i in it }
             val frac = if (total == 0) 0f else count.toFloat() / total
             val picked = i in mine
+            val isCorrect = poll.quiz && i == poll.correctIndex
+            val barColor = when {
+                !answered -> accent.copy(alpha = 0.28f)
+                isCorrect -> Color(0xFF4CAF50).copy(alpha = 0.35f)
+                picked -> Color(0xFFE5484D).copy(alpha = 0.35f)
+                else -> accent.copy(alpha = 0.15f)
+            }
             Box(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
                     .background(textColor.copy(alpha = 0.08f))
-                    .clickable {
-                        val next = if (poll.multi) (if (picked) mine - i else mine + i) else (if (picked) emptySet() else setOf(i))
-                        onVote(if (next.isEmpty()) null else next.sorted().joinToString(","))
+                    .clickable(enabled = !answered) {
+                        if (poll.quiz) {
+                            onVote(i.toString())
+                        } else {
+                            val next = if (poll.multi) (if (picked) mine - i else mine + i) else (if (picked) emptySet() else setOf(i))
+                            onVote(if (next.isEmpty()) null else next.sorted().joinToString(","))
+                        }
                     },
             ) {
-                Box(Modifier.fillMaxWidth(frac).height(36.dp).background(accent.copy(alpha = 0.28f)))
+                Box(Modifier.fillMaxWidth(frac).height(36.dp).background(barColor))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (picked) "✔ $opt" else opt, color = textColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    val mark = if (answered && isCorrect) "✔ " else if (answered && picked) "✘ " else if (!poll.quiz && picked) "✔ " else ""
+                    Text(mark + opt, color = textColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Text("${(frac * 100).toInt()}%", color = textColor.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
             }
+        }
+        if (answered && poll.explanation.isNotBlank()) {
+            Text(
+                "💡 " + poll.explanation,
+                fontSize = 13.sp, color = textColor.copy(alpha = 0.8f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
         Text(
             stringResource(R.string.poll_votes, total),
@@ -195,6 +235,9 @@ fun CreatePollDialog(onDismiss: () -> Unit, onCreate: (Rich.Poll) -> Unit) {
     var question by remember { mutableStateOf("") }
     val options = remember { mutableStateListOf("", "") }
     var multi by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf(false) }
+    var correct by remember { mutableStateOf(0) }
+    var explanation by remember { mutableStateOf("") }
     val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -203,25 +246,50 @@ fun CreatePollDialog(onDismiss: () -> Unit, onCreate: (Rich.Poll) -> Unit) {
             Column(Modifier.androidxScroll()) {
                 OutlinedTextField(question, { question = it.take(200) }, label = { Text(stringResource(R.string.poll_question)) }, modifier = Modifier.fillMaxWidth())
                 options.forEachIndexed { i, v ->
-                    OutlinedTextField(
-                        v, { options[i] = it.take(100) },
-                        label = { Text(stringResource(R.string.poll_option, i + 1)) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (quiz) {
+                            androidx.compose.material3.RadioButton(selected = correct == i, onClick = { correct = i })
+                        }
+                        OutlinedTextField(
+                            v, { options[i] = it.take(100) },
+                            label = { Text(stringResource(R.string.poll_option, i + 1)) },
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
                 }
                 if (options.size < 10) {
                     TextButton(onClick = { options.add("") }) { Text("+ " + stringResource(R.string.poll_add_option)) }
                 }
-                Row(Modifier.clickable { multi = !multi }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(multi, { multi = it })
-                    Text(stringResource(R.string.poll_multi))
+                Row(Modifier.clickable { quiz = !quiz; if (quiz) multi = false }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(quiz, { quiz = it; if (it) multi = false })
+                    Text(stringResource(R.string.poll_quiz_mode))
+                }
+                if (quiz) {
+                    OutlinedTextField(
+                        explanation, { explanation = it.take(200) },
+                        label = { Text(stringResource(R.string.poll_explanation)) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                } else {
+                    Row(Modifier.clickable { multi = !multi }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(multi, { multi = it })
+                        Text(stringResource(R.string.poll_multi))
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = question.isNotBlank() && filled.size >= 2,
-                onClick = { onCreate(Rich.Poll(question.trim(), filled, multi)) },
+                enabled = question.isNotBlank() && filled.size >= 2 && (!quiz || correct < filled.size),
+                onClick = {
+                    onCreate(
+                        Rich.Poll(
+                            question.trim(), filled, multi && !quiz,
+                            quiz = quiz, correctIndex = if (quiz) correct else -1,
+                            explanation = if (quiz) explanation.trim() else "",
+                        ),
+                    )
+                },
             ) { Text(stringResource(R.string.poll_send)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

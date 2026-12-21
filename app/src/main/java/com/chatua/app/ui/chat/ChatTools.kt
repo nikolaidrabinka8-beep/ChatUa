@@ -36,8 +36,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chatua.app.R
 import com.chatua.app.data.GroupMember
+import com.chatua.app.data.PinnedItem
 import com.chatua.app.text.Translator
 import com.chatua.app.ui.theme.LocalChatColors
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 
 /** Ответ на фрагмент: выделите часть текста, и в ответе процитируется только она. */
 @Composable
@@ -218,4 +227,45 @@ fun OnceContent(
             }
         }
     }
+}
+
+/** Список всех закреплённых сообщений группы/канала (новые сверху), как в Telegram. */
+@Composable
+fun PinnedListDialog(
+    items: List<PinnedItem>,
+    canUnpin: Boolean,
+    onJump: (String) -> Unit,
+    onUnpin: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalChatColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pinned_list_title)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(items, key = { it.id }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onJump(item.id) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            com.chatua.app.text.Markup.strip(item.text),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 14.sp,
+                            color = colors.meta,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (canUnpin) {
+                            IconButton(onClick = { onUnpin(item.id) }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.unpin), tint = colors.meta)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }

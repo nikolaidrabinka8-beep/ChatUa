@@ -247,6 +247,8 @@
     <string name="menu_pin">Pin</string>
     <string name="menu_unpin">Unpin</string>
     <string name="pinned_message">Pinned message</string>
+    <string name="pinned_count">%1$d pinned messages</string>
+    <string name="pinned_list_title">Pinned messages</string>
     <string name="right_pin">Pin messages</string>
     <string name="right_edit">Edit others’ messages</string>
     <string name="invite_link">Invite link</string>
@@ -431,6 +433,9 @@
     <string name="poll_single">Single answer</string>
     <string name="poll_send">Create</string>
     <string name="poll_votes">Votes: %1$d</string>
+    <string name="poll_quiz">Quiz</string>
+    <string name="poll_quiz_mode">Quiz mode (one correct answer)</string>
+    <string name="poll_explanation">Explanation (optional)</string>
     <string name="loc_title">Location</string>
     <string name="loc_open">Open in maps</string>
     <string name="loc_searching">Getting your location…</string>

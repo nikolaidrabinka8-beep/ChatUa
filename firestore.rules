@@ -239,8 +239,8 @@ service cloud.firestore {
       return
         // Любой участник: «печатает» и отметки о прочтении.
         changed.hasOnly(['typing', 'readAt'])
-        // Закреплённое сообщение и ссылка-приглашение.
-        || (changed.hasOnly(['pinned']) && right(old, 'pin'))
+        // Закреплённые сообщения (список) и ссылка-приглашение.
+        || (changed.hasOnly(['pinned', 'pins']) && right(old, 'pin'))
         || (changed.hasOnly(['inviteCode']) && right(old, 'invite'))
         // Автоудаление и чёрный список группы.
         || (changed.hasOnly(['ttl']) && right(old, 'changeInfo'))

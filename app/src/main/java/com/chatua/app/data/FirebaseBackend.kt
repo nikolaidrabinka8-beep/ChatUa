@@ -386,9 +386,12 @@ class FirebaseBackend(
             }
             val memberPerms = GroupCodec.permsFromMap(doc.get("perms") as? Map<*, *>)
             val description = doc.getString("description").orEmpty()
-            val pinnedMap = doc.get("pinned") as? Map<*, *>
-            val pinnedId = pinnedMap?.get("id") as? String
-            val pinnedText = (pinnedMap?.get("text") as? String).orEmpty()
+            val pinsList = (doc.get("pins") as? List<*>)?.mapNotNull { (it as? Map<*, *>) }
+                ?.mapNotNull { m -> (m["id"] as? String)?.let { PinnedItem(it, (m["text"] as? String).orEmpty()) } }
+                ?: (doc.get("pinned") as? Map<*, *>)?.let { m -> (m["id"] as? String)?.let { listOf(PinnedItem(it, (m["text"] as? String).orEmpty())) } }.orEmpty()
+            val pinsJson = Pins.encode(pinsList)
+            val pinnedId = pinsList.lastOrNull()?.id
+            val pinnedText = pinsList.lastOrNull()?.text.orEmpty()
             val publicName = doc.getString("publicName").orEmpty()
             val ttl = (doc.getLong("ttl") ?: 0L).toInt()
             val topicsJson = org.json.JSONObject((doc.get("topics") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }).toString().let { if (it == "{}") "" else it }
@@ -420,6 +423,7 @@ class FirebaseBackend(
                         ttl = ttl,
                         topics = topicsJson,
                         pinnedText = pinnedText,
+                        pinsJson = pinsJson,
                         publicName = publicName,
                     )
                 )
@@ -439,6 +443,7 @@ class FirebaseBackend(
                         ttl = ttl,
                         topics = topicsJson,
                         pinnedText = pinnedText,
+                        pinsJson = pinsJson,
                         publicName = publicName,
                         readAt = maxOf(existing.readAt, myRead),
                         peerReadAt = maxOf(existing.peerReadAt, peerRead),
@@ -1478,12 +1483,28 @@ class FirebaseBackend(
         sendMessage(chat, text)
     }
 
-    // ---------- Закреп ----------
-    suspend fun setPinned(chat: ChatEntity, message: MessageEntity?): String? = updateChatDoc(
+    // ---------- Закреп (несколько сообщений сразу, как в Telegram) ----------
+    /** Закрепляет сообщение, если оно ещё не закреплено, иначе открепляет. Хранит не больше 20 последних. */
+    suspend fun togglePinned(chat: ChatEntity, message: MessageEntity): String? {
+        val id = message.remoteId ?: return null
+        val current = Pins.parse(chat.pinsJson)
+        val next = if (current.any { it.id == id }) {
+            current.filterNot { it.id == id }
+        } else {
+            (current + PinnedItem(id, message.text.take(120).ifBlank { "…" })).takeLast(20)
+        }
+        return writePins(chat, next)
+    }
+
+    /** Открепляет конкретное сообщение из списка (кнопка в экране «Закреплённые»). */
+    suspend fun unpin(chat: ChatEntity, id: String): String? =
+        writePins(chat, Pins.parse(chat.pinsJson).filterNot { it.id == id })
+
+    private suspend fun writePins(chat: ChatEntity, items: List<PinnedItem>): String? = updateChatDoc(
         chat,
         mapOf(
-            "pinned" to if (message?.remoteId == null) FieldValue.delete()
-            else mapOf("id" to message.remoteId, "text" to message.text.take(120).ifBlank { "…" }),
+            "pinned" to FieldValue.delete(),
+            "pins" to if (items.isEmpty()) FieldValue.delete() else items.map { mapOf("id" to it.id, "text" to it.text) },
         ),
     )
 

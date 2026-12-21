@@ -299,6 +299,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
         )
     }
     var pollDialog by remember { mutableStateOf(false) }
+    var pinsDialog by remember { mutableStateOf(false) }
     var contactDialog by remember { mutableStateOf(false) }
     var pendingLoc by remember { mutableStateOf<(() -> Unit)?>(null) }
     val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -489,6 +490,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     }
 
     val current = chat
+    val pinnedIds = remember(current?.pinsJson) { com.chatua.app.data.Pins.parse(current?.pinsJson.orEmpty()).map { it.id }.toSet() }
     val cloud = current?.remoteId != null
     val groupLike = current?.isGroupLike == true
     val isBlocked = current?.kind == ChatKind.CONTACT && current.peerUid != null && current.peerUid in blockedSet
@@ -710,18 +712,38 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                 Surface(
                     color = colors.inputBar,
                     modifier = Modifier.fillMaxWidth().clickable {
-                        val index = rows.indexOfFirst { it is ChatRow.Msg && it.message.remoteId == pinnedId }
-                        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                        if (pinnedIds.size > 1) {
+                            pinsDialog = true
+                        } else {
+                            val index = rows.indexOfFirst { it is ChatRow.Msg && it.message.remoteId == pinnedId }
+                            if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                        }
                     },
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(3.dp).height(30.dp).background(colors.accentText, RoundedCornerShape(2.dp)))
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text(stringResource(R.string.pinned_message), color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                            Text(
+                                if (pinnedIds.size > 1) stringResource(R.string.pinned_count, pinnedIds.size) else stringResource(R.string.pinned_message),
+                                color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            )
                             Text(com.chatua.app.text.Markup.strip(current?.pinnedText.orEmpty()), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                         }
                     }
                 }
+            }
+            if (pinsDialog && current != null) {
+                com.chatua.app.ui.chat.PinnedListDialog(
+                    items = com.chatua.app.data.Pins.parse(current.pinsJson).asReversed(),
+                    canUnpin = !groupLike || current.can(Rights.PIN),
+                    onJump = { id ->
+                        pinsDialog = false
+                        val index = rows.indexOfFirst { it is ChatRow.Msg && it.message.remoteId == id }
+                        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                    },
+                    onUnpin = { id -> vm.unpin(id) },
+                    onDismiss = { pinsDialog = false },
+                )
             }
           }
         },
@@ -887,10 +909,10 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                     (groupLike && current?.can(Rights.EDIT) == true)),
                                 pinState = when {
                                     message.remoteId == null || (groupLike && current?.can(Rights.PIN) != true) -> 0
-                                    current?.pinnedRemoteId == message.remoteId -> 2
+                                    pinnedIds.contains(message.remoteId) -> 2
                                     else -> 1
                                 },
-                                onPin = { vm.pin(if (current?.pinnedRemoteId == message.remoteId) null else message) },
+                                onPin = { vm.pin(message) },
                                 showSender = current?.kind == ChatKind.GROUP,
                                 linkPreviews = linkPreviewsOn,
                                 modifier = Modifier.animateItem(),

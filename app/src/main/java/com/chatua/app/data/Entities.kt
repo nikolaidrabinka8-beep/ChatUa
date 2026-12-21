@@ -59,9 +59,11 @@ data class ChatEntity(
     val rights: Int = 0,
     val memberPerms: Int = MemberPerms.ALL,
     val memberCount: Int = 0,
-    /** Закреплённое сообщение группы/канала и публичное имя (@name). */
+    /** Самое свежее закреплённое сообщение (для компактной плашки) и публичное имя (@name). */
     val pinnedRemoteId: String? = null,
     val pinnedText: String = "",
+    /** Все закреплённые сообщения группы/канала: JSON-массив [{id,text}], от старых к новым. */
+    val pinsJson: String = "",
     val publicName: String = "",
     /** Автоудаление сообщений через столько секунд (0 — выключено). */
     val ttl: Int = 0,
@@ -116,6 +118,25 @@ data class MessageEntity(
     /** Тема группы, в которой написано сообщение (пусто — «Загальне»). */
     val topic: String = "",
 )
+
+/** Закреплённые сообщения группы/канала: JSON-массив [{"id":...,"text":...}], от старых к новым. */
+data class PinnedItem(val id: String, val text: String)
+object Pins {
+    fun parse(json: String): List<PinnedItem> = runCatching {
+        val arr = org.json.JSONArray(json)
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            PinnedItem(o.getString("id"), o.optString("text"))
+        }
+    }.getOrDefault(emptyList())
+
+    fun encode(items: List<PinnedItem>): String {
+        if (items.isEmpty()) return ""
+        val arr = org.json.JSONArray()
+        items.forEach { arr.put(org.json.JSONObject().apply { put("id", it.id); put("text", it.text) }) }
+        return arr.toString()
+    }
+}
 
 /** Темы группы: хранятся как JSON {id: название}, порядок — по id (он содержит время). */
 object Topics {

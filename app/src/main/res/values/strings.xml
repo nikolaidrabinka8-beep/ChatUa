@@ -251,6 +251,8 @@
     <string name="menu_pin">Закріпити</string>
     <string name="menu_unpin">Відкріпити</string>
     <string name="pinned_message">Закріплене повідомлення</string>
+    <string name="pinned_count">Закріплено повідомлень: %1$d</string>
+    <string name="pinned_list_title">Закріплені повідомлення</string>
     <string name="right_pin">Закріплювати повідомлення</string>
     <string name="right_edit">Редагувати чужі повідомлення</string>
     <string name="invite_link">Посилання-запрошення</string>
@@ -435,6 +437,9 @@
     <string name="poll_single">Одна відповідь</string>
     <string name="poll_send">Створити</string>
     <string name="poll_votes">Проголосували: %1$d</string>
+    <string name="poll_quiz">Вікторина</string>
+    <string name="poll_quiz_mode">Режим вікторини (одна правильна відповідь)</string>
+    <string name="poll_explanation">Пояснення (необов\'язково)</string>
     <string name="loc_title">Геопозиція</string>
     <string name="loc_open">Відкрити на карті</string>
     <string name="loc_searching">Визначаю місцезнаходження…</string>
