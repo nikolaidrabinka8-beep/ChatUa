@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import com.chatua.app.ui.theme.LocalChatColors
 enum class Tab(@StringRes val labelRes: Int, val icon: ImageVector) {
     CHATS(R.string.tab_chats, Icons.Filled.ChatBubble),
     CONTACTS(R.string.tab_contacts, Icons.Filled.People),
+    GAME(R.string.tab_game, Icons.Filled.SportsEsports),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
     PROFILE(R.string.tab_profile, Icons.Filled.Person),
 }

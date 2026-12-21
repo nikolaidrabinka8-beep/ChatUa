@@ -1,0 +1,5 @@
+Ялинка (міні-гра всередині ChatUa) — використані матеріали з GitHub:
+- Noto Color Emoji 3D (googlefonts/noto-emoji) — SIL OFL 1.1
+- Fluent UI Emoji 3D (microsoft/fluentui-emoji) — MIT
+- Kenney UI Pack, Interface Sounds, Particle Pack (ereborstudios/kenney-ui-pack, Calinou/kenney-particle-pack) — CC0
+- Музика: "Menu Song" (Calm and Simple Title Music) і Komiku "Dreaming of you" — CC0 (zuujis-cc0/opengameart-music-68)
