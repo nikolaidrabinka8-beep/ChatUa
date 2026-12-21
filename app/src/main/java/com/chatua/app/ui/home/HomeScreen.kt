@@ -18,10 +18,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chatua.app.ui.chatlist.ChatListScreen
 import com.chatua.app.ui.chatlist.ChatListViewModel
 import com.chatua.app.ui.contacts.ContactsScreen
+import com.chatua.app.ui.game.GameScreen
 import com.chatua.app.ui.profile.ProfileScreen
 import com.chatua.app.ui.settings.SettingsScreen
 
-/** Главный экран с четырьмя вкладками и плавающей панелью снизу. */
+/** Главный экран с пятью вкладками и плавающей панелью снизу. */
 @Composable
 fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, onHelp: () -> Unit = {}, onAdmin: () -> Unit = {}, listVm: ChatListViewModel = viewModel()) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
@@ -36,6 +37,7 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
             when (current) {
                 Tab.CHATS -> ChatListScreen(onOpenChat = onOpenChat, onCreate = onCreate, onJoin = onJoin, bottomInset = barInset)
                 Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
+                Tab.GAME -> GameScreen(bottomInset = barInset, onExit = { tabIndex = Tab.CHATS.ordinal })
                 Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(
                     bottomInset = barInset,

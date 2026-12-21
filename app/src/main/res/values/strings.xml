@@ -66,6 +66,7 @@
     <string name="channel_news">Новини ChatUa</string>
     <string name="tab_chats">Чати</string>
     <string name="tab_contacts">Контакти</string>
+    <string name="tab_game">Гра</string>
     <string name="tab_settings">Налаштування</string>
     <string name="tab_profile">Профіль</string>
     <string name="contacts_find">Знайти за @username або email</string>
