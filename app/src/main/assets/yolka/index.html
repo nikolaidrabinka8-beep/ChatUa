@@ -157,6 +157,52 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 <div id="toast"></div>
 
 <script>
+// ===================== CHATUA: ХМАРНЕ ЗБЕРЕЖЕННЯ ВІД АКАУНТА =====================
+// Гра вже вміла зберігати прогрес через tg.CloudStorage (Telegram Mini App API).
+// Тут немає Telegram, тому підміняємо той самий інтерфейс викликами в застосунок —
+// решта коду гри (save()/loadCloud()) працює без змін.
+if (!window.Telegram && window.ChatUaBridge) {
+  window.__cloudCbs = {};
+  window.__cloudCbId = 0;
+  window.__onCloudGet = function (id, value) {
+    const cb = window.__cloudCbs[id];
+    delete window.__cloudCbs[id];
+    if (cb) cb(null, value || null);
+  };
+  window.Telegram = {
+    WebApp: {
+      ready: function () {},
+      expand: function () {},
+      setHeaderColor: function () {},
+      setBackgroundColor: function () {},
+      disableVerticalSwipes: function () {},
+      isVersionAtLeast: function () { return true; },
+      HapticFeedback: { notificationOccurred: function () {}, impactOccurred: function () {} },
+      CloudStorage: {
+        setItem: function (key, value, cb) {
+          try { ChatUaBridge.cloudSet(value); } catch (e) {}
+          if (cb) cb(null, true);
+        },
+        getItem: function (key, cb) {
+          const id = 'c' + (window.__cloudCbId++);
+          window.__cloudCbs[id] = cb;
+          try { ChatUaBridge.cloudGet(id); } catch (e) { cb && cb(null, null); }
+        },
+      },
+    },
+  };
+}
+// Подарунок води від друга, який заходив «у гості»: застосунок повідомляє про нього одразу після старту.
+window.__onGift = function (amount, fromName) {
+  try {
+    if (!(amount > 0)) return;
+    S.water = (S.water || 0) + amount;
+    save();
+    toast('💧 +' + amount + (fromName ? (' від ' + fromName) : ''));
+  } catch (e) {}
+};
+try { if (window.ChatUaBridge) ChatUaBridge.checkGifts(); } catch (e) {}
+
 // ===================== CONFIG =====================
 const CFG={
   BOT_LINK:'https://t.me/YOUR_BOT_USERNAME/app', // ссылка на твою игру (для кнопки «Позвать друга»)

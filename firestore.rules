@@ -57,6 +57,18 @@ service cloud.firestore {
       }
     }
 
+    // Міні-гра «Ялинка»: прогрес під акаунтом (замість Telegram CloudStorage), видно друзям у списку.
+    match /yolka/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      // Власник міняє свій прогрес як завгодно.
+      allow update: if request.auth != null && request.auth.uid == uid;
+      // Будь-хто інший може лише збільшити лічильник подарованої води (сходив «у гості»).
+      allow update: if request.auth != null && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giftWater', 'giftFrom'])
+        && request.resource.data.giftWater > resource.data.get('giftWater', 0);
+    }
+
     // Фото профиля (uid) и фото группы/канала (g_<chatId>): ~20 КБ.
     match /avatars/{id} {
       allow read: if request.auth != null;

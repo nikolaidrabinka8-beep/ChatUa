@@ -67,6 +67,11 @@
     <string name="tab_chats">Чати</string>
     <string name="tab_contacts">Контакти</string>
     <string name="tab_game">Гра</string>
+    <string name="yolka_friends_title">Друзі, що грають</string>
+    <string name="yolka_friends_empty">Поки ніхто з контактів не грав у «Ялинку»</string>
+    <string name="yolka_friend_stats">Рівень %1$d · монет %2$d · перемог %3$d</string>
+    <string name="yolka_gift">Подарувати воду</string>
+    <string name="yolka_gift_sent">Подаровано</string>
     <string name="tab_settings">Налаштування</string>
     <string name="tab_profile">Профіль</string>
     <string name="contacts_find">Знайти за @username або email</string>
