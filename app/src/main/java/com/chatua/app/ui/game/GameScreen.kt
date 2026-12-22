@@ -135,14 +135,16 @@ fun GameScreen(bottomInset: Dp, onExit: () -> Unit) {
             },
         )
         // Друзі, які теж грають: список і можливість «сходити в гості».
+        // Знизу (не зверху!) — там, угорі, в самій грі вже є свій рядок іконок і місяць з фону,
+        // кнопка на їхньому тлі губилась.
         Box(
             Modifier
-                .padding(top = 10.dp, end = 10.dp)
-                .align(Alignment.TopEnd)
+                .padding(bottom = 16.dp, end = 14.dp)
+                .align(Alignment.BottomEnd)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(Color.White.copy(alpha = 0.18f))
                 .clickable { friendsOpen = true }
-                .padding(10.dp),
+                .padding(12.dp),
         ) {
             Icon(Icons.Filled.Group, contentDescription = null, tint = Color.White)
         }
