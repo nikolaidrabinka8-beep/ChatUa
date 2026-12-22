@@ -251,7 +251,23 @@ const DECOR=[['1f534',15],['1f535',15],['1f7e1',15],['1f514',25],['1f36c',25],['
 // ==LOGIC==
 const rand=n=>Math.floor(Math.random()*n);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+// Форма розкладки плиток на рівні: рівні йдуть по колу з 5 форм, щоб гра не повторювалась
+// (купол/овал, ромб, кільце з дірою всередині, хрест, квадрат) — механіка збору трійок та
+// сама логіка розв'язності рівня не змінюються, міняється лише силует стосу плиток.
+const SHAPES=['dome','diamond','ring','cross','square'];
+function inShape(dx,dy,z,shape){
+  const r=1.25-0.12*z;
+  const d2=dx*dx+dy*dy;
+  switch(shape){
+    case 'diamond': return Math.abs(dx)+Math.abs(dy)<Math.sqrt(r)*1.05;
+    case 'ring': return d2<r && (z>0 || d2>0.22);
+    case 'cross': return d2<r && (Math.abs(dx)<0.42||Math.abs(dy)<0.42);
+    case 'square': return Math.max(Math.abs(dx),Math.abs(dy))<Math.sqrt(r)*0.92;
+    default: return d2<r;
+  }
+}
 function genLevel(level){
+  const shape=SHAPES[(level-1+SHAPES.length)%SHAPES.length];
   const C=level<8?5:6, R=level<4?5:level<12?6:7;
   const L=level<3?2:level<10?3:level<20?4:5;
   let N=Math.min(6+Math.floor(level*1.2),30)*3;
@@ -264,7 +280,7 @@ function genLevel(level){
       const x=2*i+off,y=2*j+off;
       if(x>W-2-x)continue;
       const dx=(x+1-W/2)/(W/2),dy=(y+1-H/2)/(H/2);
-      if(dx*dx+dy*dy>1.25-0.12*z)continue;
+      if(!inShape(dx,dy,z,shape))continue;
       const grp=[{x,y,z}];
       if(x!==W-2-x)grp.push({x:W-2-x,y,z});
       (z===0?g0:gUp).push(grp);
