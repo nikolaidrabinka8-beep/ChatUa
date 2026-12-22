@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -101,6 +102,9 @@ fun GameScreen(bottomInset: Dp, onExit: () -> Unit) {
             .fillMaxSize()
             .background(GameBg)
             .statusBarsPadding()
+            // Плаваюча панель вкладок у грі схована (більше місця для гри), але системну
+            // навігаційну панель все одно треба обходити, інакше нижні кнопки гри підуть під неї.
+            .navigationBarsPadding()
             .padding(bottom = bottomInset),
     ) {
         AndroidView(

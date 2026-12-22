@@ -37,7 +37,9 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
             when (current) {
                 Tab.CHATS -> ChatListScreen(onOpenChat = onOpenChat, onCreate = onCreate, onJoin = onJoin, bottomInset = barInset)
                 Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
-                Tab.GAME -> GameScreen(bottomInset = barInset, onExit = { tabIndex = Tab.CHATS.ordinal })
+                // У грі плаваюча панель вкладок схована — гра займає весь екран, вихід через
+                // системне «Назад» (GameScreen сам обробляє його через onExit).
+                Tab.GAME -> GameScreen(bottomInset = 0.dp, onExit = { tabIndex = Tab.CHATS.ordinal })
                 Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(
                     bottomInset = barInset,
@@ -45,12 +47,14 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
                 )
             }
         }
-        com.chatua.app.ui.support.AnnouncementBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = barInset + 4.dp))
-        ChatUaBottomBar(
-            selected = tab,
-            unread = unread,
-            onSelect = { tabIndex = it.ordinal },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        if (tab != Tab.GAME) {
+            com.chatua.app.ui.support.AnnouncementBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = barInset + 4.dp))
+            ChatUaBottomBar(
+                selected = tab,
+                unread = unread,
+                onSelect = { tabIndex = it.ordinal },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 }
