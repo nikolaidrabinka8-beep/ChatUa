@@ -17,15 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -128,26 +119,18 @@ fun GameScreen(bottomInset: Dp, onExit: () -> Unit) {
                         textZoom = 100
                     }
                     webViewClient = AssetClient(ctx.applicationContext)
-                    addJavascriptInterface(GameBridge(ctx.applicationContext, this, yolka, scope), "ChatUaBridge")
+                    addJavascriptInterface(
+                        GameBridge(ctx.applicationContext, this, yolka, scope) { friendsOpen = true },
+                        "ChatUaBridge",
+                    )
                     loadUrl(GAME_URL)
                     web = this
                 }
             },
         )
-        // Друзі, які теж грають: список і можливість «сходити в гості».
-        // Знизу (не зверху!) — там, угорі, в самій грі вже є свій рядок іконок і місяць з фону,
-        // кнопка на їхньому тлі губилась.
-        Box(
-            Modifier
-                .padding(bottom = 16.dp, end = 14.dp)
-                .align(Alignment.BottomEnd)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f))
-                .clickable { friendsOpen = true }
-                .padding(12.dp),
-        ) {
-            Icon(Icons.Filled.Group, contentDescription = null, tint = Color.White)
-        }
+        // Кнопку «Друзі» тепер малює сама гра (третя кнопка в нижньому рядку поряд із
+        // «Подарунок» і «Запросити») — міст викликає ChatUaBridge.openFriends(), яка відкриває
+        // цей-от діалог. Окрему плаваючу кнопку прибрали, бо вона ховалась за іконками гри.
     }
     if (friendsOpen) {
         com.chatua.app.ui.game.YolkaFriendsDialog(yolka = yolka, onDismiss = { friendsOpen = false })
@@ -184,12 +167,13 @@ private class AssetClient(private val ctx: Context) : WebViewClient() {
     }
 }
 
-/** Міст JS → Android: поділитися текстом і вібровідгук. */
+/** Міст JS → Android: поділитися текстом, вібровідгук і відкриття списку друзів. */
 private class GameBridge(
     private val ctx: Context,
     private val view: WebView,
     private val yolka: YolkaBackend,
     private val scope: CoroutineScope,
+    private val onOpenFriends: () -> Unit,
 ) {
     /** JS escape простих значень, що йдуть назад у evaluateJavascript. */
     private fun jsString(s: String): String = JSONObject.quote(s)
@@ -225,6 +209,11 @@ private class GameBridge(
             putExtra(Intent.EXTRA_TEXT, text)
         }
         ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    @JavascriptInterface
+    fun openFriends() {
+        view.post { onOpenFriends() }
     }
 
     @JavascriptInterface

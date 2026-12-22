@@ -33,6 +33,7 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .big{font-size:21px;padding:6px 4px}
 .btn img.em{height:1.3em;width:1.3em}
 .row{display:flex;gap:8px}.row>*{flex:1}
+.row3{gap:6px}.row3 .btn{font-size:12px;padding:2px 2px;letter-spacing:-.2px}
 .actions{display:flex;flex-direction:column;gap:2px}
 .title{text-align:center;line-height:1.05}
 .title h1{margin:0;font-size:38px;font-weight:900;letter-spacing:1px;color:#fff;-webkit-text-stroke:1.5px #8e1b1b;text-shadow:0 3px 0 #c62828,0 6px 0 #8e1b1b,0 12px 18px #0008}
@@ -129,9 +130,10 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
     <div class="actions">
       <button id="growBtn" class="btn blue"></button>
       <button id="playBtn" class="btn green big"></button>
-      <div class="row">
-        <button id="giftBtn" class="btn gold">🎁 Подарунок дня</button>
-        <button id="shareBtn" class="btn white">📤 Покликати друга</button>
+      <div class="row row3">
+        <button id="giftBtn" class="btn gold">🎁 Подарунок</button>
+        <button id="shareBtn" class="btn white">📤 Запросити</button>
+        <button id="friendsBtn" class="btn blue">👥 Друзі</button>
       </div>
     </div>
   </section>
@@ -370,7 +372,7 @@ function renderHome(){
   else{const c=CFG.COST[S.stage];gb.textContent=`💧 Полити й виростити (${c})`;gb.disabled=S.water<c;
     $('barFill').style.width=Math.min(100,S.water/c*100)+'%';$('barTxt').textContent=`${Math.min(S.water,c)} / ${c} 💧`}
   $('playBtn').textContent=`▶ Грати · Рівень ${S.level}`;
-  const g=$('giftBtn');g.disabled=S.lastGift===today();g.textContent=g.disabled?'🎁 Завтра':'🎁 Подарунок дня';
+  const g=$('giftBtn');g.disabled=S.lastGift===today();g.textContent=g.disabled?'🎁 Завтра':'🎁 Подарунок';
 }
 function sparkles(){burst($('treeWrap'),18)}
 function grow(){
@@ -552,6 +554,7 @@ $('growBtn').onclick=grow;
 $('playBtn').onclick=startLevel;
 $('giftBtn').onclick=gift;
 $('shareBtn').onclick=share;
+$('friendsBtn').onclick=()=>{if(window.ChatUaBridge)ChatUaBridge.openFriends()};
 $('backBtn').onclick=goHome;
 $('bUndo').onclick=()=>useBoost('undo');
 $('bShuffle').onclick=()=>useBoost('shuffle');
