@@ -18,14 +18,14 @@ data class YolkaFriend(
 )
 
 /**
- * Прив'язує прогрес гри «Ялинка» до акаунта (замість Telegram CloudStorage, якого тут нема) і
+ * Прив'язує прогрес гри «Ялинка» до акаунта ChatUa і
  * дає побачити, хто з друзів теж грає, та «сходити в гості» — подарувати їм воду.
  */
 class YolkaBackend(private val backend: FirebaseBackend) {
     private fun db() = backend.firestore
     private fun myUid() = backend.user.value?.uid
 
-    /** Викликається з гри (CloudStorage.setItem): зберігає стан у хмарі під акаунтом. */
+    /** Викликається з гри (cloudSet): зберігає стан у хмарі під акаунтом. */
     suspend fun saveState(json: String) {
         val uid = myUid() ?: return
         val d = db() ?: return

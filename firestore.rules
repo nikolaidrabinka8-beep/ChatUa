@@ -57,7 +57,7 @@ service cloud.firestore {
       }
     }
 
-    // Міні-гра «Ялинка»: прогрес під акаунтом (замість Telegram CloudStorage), видно друзям у списку.
+    // Міні-гра «Ялинка»: прогрес під акаунтом ChatUa, видно друзям у списку.
     match /yolka/{uid} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.auth.uid == uid;

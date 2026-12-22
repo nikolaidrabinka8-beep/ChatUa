@@ -11,9 +11,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-webkit-user-drag:none}
 #bg{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 #snow{position:fixed;inset:0;pointer-events:none;z-index:1}
-#app{position:relative;z-index:2;height:var(--tg-viewport-stable-height,100dvh);max-width:520px;margin:0 auto}
+#app{position:relative;z-index:2;height:100dvh;max-width:520px;margin:0 auto}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;
-  padding:calc(var(--tg-content-safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + 10px) 14px calc(var(--tg-safe-area-inset-bottom,0px) + 12px)}
+  padding:10px 14px 12px}
 .hidden{display:none!important}
 .top{display:flex;gap:8px;align-items:center}
 .sp{flex:1}
@@ -158,39 +158,22 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 
 <script>
 // ===================== CHATUA: ХМАРНЕ ЗБЕРЕЖЕННЯ ВІД АКАУНТА =====================
-// Гра вже вміла зберігати прогрес через tg.CloudStorage (Telegram Mini App API).
-// Тут немає Telegram, тому підміняємо той самий інтерфейс викликами в застосунок —
-// решта коду гри (save()/loadCloud()) працює без змін.
-if (!window.Telegram && window.ChatUaBridge) {
-  window.__cloudCbs = {};
-  window.__cloudCbId = 0;
-  window.__onCloudGet = function (id, value) {
-    const cb = window.__cloudCbs[id];
-    delete window.__cloudCbs[id];
-    if (cb) cb(null, value || null);
-  };
-  window.Telegram = {
-    WebApp: {
-      ready: function () {},
-      expand: function () {},
-      setHeaderColor: function () {},
-      setBackgroundColor: function () {},
-      disableVerticalSwipes: function () {},
-      isVersionAtLeast: function () { return true; },
-      HapticFeedback: { notificationOccurred: function () {}, impactOccurred: function () {} },
-      CloudStorage: {
-        setItem: function (key, value, cb) {
-          try { ChatUaBridge.cloudSet(value); } catch (e) {}
-          if (cb) cb(null, true);
-        },
-        getItem: function (key, cb) {
-          const id = 'c' + (window.__cloudCbId++);
-          window.__cloudCbs[id] = cb;
-          try { ChatUaBridge.cloudGet(id); } catch (e) { cb && cb(null, null); }
-        },
-      },
-    },
-  };
+// Прогрес зберігається в акаунті ChatUa (Firestore), а не локально в застосунку-клієнті.
+window.__cloudCbs = {};
+window.__cloudCbId = 0;
+window.__onCloudGet = function (id, value) {
+  const cb = window.__cloudCbs[id];
+  delete window.__cloudCbs[id];
+  if (cb) cb(value || null);
+};
+function cloudGet(cb) {
+  if (!window.ChatUaBridge) { cb(null); return; }
+  const id = 'c' + (window.__cloudCbId++);
+  window.__cloudCbs[id] = cb;
+  try { ChatUaBridge.cloudGet(id); } catch (e) { cb(null); }
+}
+function cloudSet(value) {
+  try { if (window.ChatUaBridge) ChatUaBridge.cloudSet(value); } catch (e) {}
 }
 // Подарунок води від друга, який заходив «у гості»: застосунок повідомляє про нього одразу після старту.
 window.__onGift = function (amount, fromName) {
@@ -205,7 +188,6 @@ try { if (window.ChatUaBridge) ChatUaBridge.checkGifts(); } catch (e) {}
 
 // ===================== CONFIG =====================
 const CFG={
-  BOT_LINK:'https://t.me/YOUR_BOT_USERNAME/app', // ссылка на твою игру (для кнопки «Позвать друга»)
   COST:[2,3,4,5,6,8,10,12],                      // сколько 💧 нужно для роста со стадии 0..7
   BOOST_PRICE:40, REVIVE_PRICE:60
 };
@@ -319,20 +301,17 @@ function genLevel(level){
 }
 // ==/LOGIC==
 
-// ===================== TELEGRAM =====================
+// ===================== ЗАСТОСУНОК =====================
 const $=id=>document.getElementById(id);
-const tg=window.Telegram&&window.Telegram.WebApp;
-try{if(tg){tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#0b1d3a');tg.setBackgroundColor&&tg.setBackgroundColor('#0b1d3a');tg.disableVerticalSwipes&&tg.disableVerticalSwipes()}}catch(e){}
-function haptic(k){try{if(window.ChatUaBridge&&ChatUaBridge.haptic){ChatUaBridge.haptic(k);return}if(!tg||!tg.HapticFeedback)return;if(k==='success')tg.HapticFeedback.notificationOccurred('success');else if(k==='error')tg.HapticFeedback.notificationOccurred('error');else tg.HapticFeedback.impactOccurred(k)}catch(e){}}
+function haptic(k){try{if(window.ChatUaBridge&&ChatUaBridge.haptic)ChatUaBridge.haptic(k)}catch(e){}}
 
 // ===================== STATE =====================
 const KEY='yolka_v1';
 const DEF=()=>({level:1,water:2,coins:60,stage:0,decor:{},forest:0,boost:{undo:2,shuffle:2,magnet:2},lastGift:'',mute:0,nomusic:0,wins:0,help:0,updated:0});
 let S=DEF();
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(DEF(),JSON.parse(r))}catch(e){}
-const cloudOK=()=>tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9');
-function save(){S.updated=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}if(cloudOK()){try{tg.CloudStorage.setItem(KEY,j)}catch(e){}}}
-function loadCloud(){if(!cloudOK())return;try{tg.CloudStorage.getItem(KEY,(err,val)=>{if(err||!val)return;try{const c=JSON.parse(val);if(c.updated>S.updated){S=Object.assign(DEF(),c);renderHome()}}catch(e){}})}catch(e){}}
+function save(){S.updated=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}cloudSet(j)}
+function loadCloud(){cloudGet(val=>{if(!val)return;try{const c=JSON.parse(val);if(c.updated>S.updated){S=Object.assign(DEF(),c);renderHome()}}catch(e){}})}
 const today=()=>new Date().toLocaleDateString('sv');
 
 // ===================== UI HELPERS =====================
@@ -430,11 +409,10 @@ function gift(){
   modal(`<div class="mt">🎁 Подарунок дня</div><div class="rew"><span>+2 💧</span><span>+30 🪙</span><span>+1 ${lbl[b]}</span></div><button class="btn gold" onclick="closeModal()">Забрати</button>`);
 }
 function share(){
-  const text='Рости зі мною новорічну ялинку! 🎄 Збирай плитки й прикрашай її.',url=CFG.BOT_LINK;
+  const text='Рости зі мною новорічну ялинку в ChatUa! 🎄 Збирай плитки й прикрашай її.';
   if(window.ChatUaBridge)ChatUaBridge.share(text);
-  else if(tg&&tg.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text));
-  else if(navigator.share)navigator.share({title:'Ялинка',text,url}).catch(()=>{});
-  else{try{navigator.clipboard.writeText(url)}catch(e){}toast('Посилання скопійовано')}
+  else if(navigator.share)navigator.share({title:'Ялинка',text}).catch(()=>{});
+  else{try{navigator.clipboard.writeText(text)}catch(e){}toast('Текст скопійовано')}
 }
 
 // ===================== GAME =====================
