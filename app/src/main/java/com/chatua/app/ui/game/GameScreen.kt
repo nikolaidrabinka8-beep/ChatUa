@@ -118,6 +118,10 @@ fun GameScreen(bottomInset: Dp, onExit: () -> Unit) {
                         allowContentAccess = false
                         setSupportZoom(false)
                         builtInZoomControls = false
+                        // Гра має власну піксель-арт розкладку в CSS-пікселях: якщо не зафіксувати
+                        // textZoom, системний розмір шрифту (Samsung "Розмір шрифту", та ін.) масштабує
+                        // лише текст/em-розміри, а не border-image кнопок — вийде розʼїжджена розкладка.
+                        textZoom = 100
                     }
                     webViewClient = AssetClient(ctx.applicationContext)
                     addJavascriptInterface(GameBridge(ctx.applicationContext, this, yolka, scope), "ChatUaBridge")
