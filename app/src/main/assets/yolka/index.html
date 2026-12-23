@@ -34,7 +34,6 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .btn img.em{height:1.3em;width:1.3em}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .row3{gap:6px}.row3 .btn{font-size:12px;padding:2px 2px;letter-spacing:-.2px}
-.yard{gap:6px;margin-top:2px}.yard .bst{font-size:10px}
 .grid3{grid-template-columns:repeat(3,1fr)}
 .actions{display:flex;flex-direction:column;gap:2px}
 .title{text-align:center;line-height:1.05}
@@ -43,13 +42,18 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 #stageName{margin-top:8px;display:inline-block;background:#0a1f4588;border:1px solid #ffffff40;padding:2px 12px;border-radius:12px;font-size:14px;font-weight:700}
 #treeWrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;transform-origin:50% 90%;transition:transform .6s ease}
 #tree{height:100%;max-width:100%;aspect-ratio:300/360;overflow:visible}
-.yardScene{position:absolute;inset:0;pointer-events:none}
-.yprop{position:absolute;font-size:30px;filter:drop-shadow(0 3px 3px #0007);line-height:1}
-.yprop img{width:40px;height:40px;display:block}
+.yardScene{position:absolute;inset:0}
+.yprop{position:absolute;background:none;border:0;padding:6px;filter:drop-shadow(0 3px 3px #0007);transition:transform .15s}
+.yprop:active{transform:scale(.92)}
+.yprop .yic img{width:40px;height:40px;display:block}
 #ypFence{left:1%;bottom:3%}
 #ypRoof{left:17%;bottom:1%}
 #ypFlowers{right:1%;bottom:3%}
 #ypWell{right:17%;bottom:1%}
+.ypin{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:12px;
+  background:linear-gradient(#8be86b,#3f9e2e);border:2px solid #fff;color:#fff;font-size:11px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px #0006;line-height:1}
+.yprop.ydone .ypin{background:linear-gradient(#ffe27a,#e8a53f)}
 .pop{animation:pop .7s}
 @keyframes pop{0%{transform:scale(.88)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 .dec{cursor:pointer;filter:drop-shadow(0 2px 2px #0008)}
@@ -139,10 +143,10 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
     <div id="treeWrap">
       <svg id="tree" viewBox="0 0 300 360"></svg>
       <div id="yardScene" class="yardScene">
-        <span class="yprop" id="ypRoof"></span>
-        <span class="yprop" id="ypWell"></span>
-        <span class="yprop" id="ypFence"></span>
-        <span class="yprop" id="ypFlowers"></span>
+        <button class="yprop" id="ypRoof" onclick="yardClick('roof')"><span class="yic"></span><b class="ypin"></b></button>
+        <button class="yprop" id="ypWell" onclick="yardClick('well')"><span class="yic"></span><b class="ypin"></b></button>
+        <button class="yprop" id="ypFence" onclick="yardClick('fence')"><span class="yic"></span><b class="ypin"></b></button>
+        <button class="yprop" id="ypFlowers" onclick="yardClick('flowers')"><span class="yic"></span><b class="ypin"></b></button>
       </div>
     </div>
     <div class="bar"><i id="barFill"></i><span id="barTxt"></span></div>
@@ -154,7 +158,6 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
         <button id="shareBtn" class="btn white">📤 Запросити</button>
         <button id="friendsBtn" class="btn blue">👥 Друзі</button>
       </div>
-      <div class="row yard" id="yardRow"></div>
     </div>
   </section>
 
@@ -470,14 +473,14 @@ function buyDecor(id,i){const [s,p]=DECOR[i];if(S.decor[id]===s){closeModal();re
 function rmDecor(id){delete S.decor[id];save();closeModal();renderHome()}
 const YARD_SPOT={fence:'ypFence',flowers:'ypFlowers',roof:'ypRoof',well:'ypWell'};
 function renderYard(){
-  $('yardRow').innerHTML=YARD.map(z=>{
-    const t=S.yard[z.id]||0,ic=t?z.opts[t-1].e:z.emoji;
-    return `<button class="bst" onclick="yardClick('${z.id}')">${ico(ic)}<span>${z.name}</span>${t?'<b>✓</b>':''}</button>`;
-  }).join('');
-  // Самі об'єкти подвір'я — видно просто на галявині навколо ялинки, не тільки в кнопках.
+  // Самі об'єкти подвір'я стоять на галявині; на кожному — піночка з прогресом (як бейдж-молоток
+  // у великих ферма-іграх), а не окремий список кнопок унизу.
   YARD.forEach(z=>{
     const t=S.yard[z.id]||0,ic=t?z.opts[t-1].e:z.emoji,el=$(YARD_SPOT[z.id]);
-    if(el)el.innerHTML=ico(ic);
+    if(!el)return;
+    el.querySelector('.yic').innerHTML=ico(ic);
+    el.querySelector('.ypin').textContent=t+'/'+z.opts.length;
+    el.classList.toggle('ydone',t===z.opts.length);
   });
   // Що більше облаштовано подвір'я — то далі «відходить» камера, щоб усе помістилось.
   const done=YARD.filter(z=>S.yard[z.id]).length;
