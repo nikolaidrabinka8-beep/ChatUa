@@ -41,8 +41,14 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .title h1{margin:0;font-size:38px;font-weight:900;letter-spacing:1px;color:#fff;-webkit-text-stroke:1.5px #8e1b1b;text-shadow:0 3px 0 #c62828,0 6px 0 #8e1b1b,0 12px 18px #0008}
 .title h1 img{height:1em;width:1em;vertical-align:-.12em}
 #stageName{margin-top:8px;display:inline-block;background:#0a1f4588;border:1px solid #ffffff40;padding:2px 12px;border-radius:12px;font-size:14px;font-weight:700}
-#treeWrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;transform-origin:50% 90%}
+#treeWrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;transform-origin:50% 90%;transition:transform .6s ease}
 #tree{height:100%;max-width:100%;aspect-ratio:300/360;overflow:visible}
+.yardScene{position:absolute;inset:0;pointer-events:none}
+.yprop{position:absolute;font-size:30px;filter:drop-shadow(0 3px 3px #0007);line-height:1}
+#ypFence{left:1%;bottom:4%}
+#ypFlowers{right:3%;bottom:8%}
+#ypRoof{left:3%;top:10%}
+#ypWell{right:1%;top:18%}
 .pop{animation:pop .7s}
 @keyframes pop{0%{transform:scale(.88)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 .dec{cursor:pointer;filter:drop-shadow(0 2px 2px #0008)}
@@ -122,12 +128,21 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
     <div class="top">
       <div class="chip">💧 <span id="water">0</span></div>
       <div class="chip">🪙 <span id="coins">0</span></div>
+      <div class="chip">🪄 <span id="wand">0</span></div>
       <div class="sp"></div>
       <button class="chip mus">🎵</button><button class="chip snd">🔊</button>
       <div class="chip">🌲 <span id="forest">0</span></div>
     </div>
     <div class="title"><h1><span id="logo"></span> Ялинка</h1><div id="stageName"></div></div>
-    <div id="treeWrap"><svg id="tree" viewBox="0 0 300 360"></svg></div>
+    <div id="treeWrap">
+      <svg id="tree" viewBox="0 0 300 360"></svg>
+      <div id="yardScene" class="yardScene">
+        <span class="yprop" id="ypRoof"></span>
+        <span class="yprop" id="ypWell"></span>
+        <span class="yprop" id="ypFence"></span>
+        <span class="yprop" id="ypFlowers"></span>
+      </div>
+    </div>
     <div class="bar"><i id="barFill"></i><span id="barTxt"></span></div>
     <div class="actions">
       <button id="growBtn" class="btn blue"></button>
@@ -254,24 +269,24 @@ const DECOR=[['1f534',15],['1f535',15],['1f7e1',15],['1f514',25],['1f36c',25],['
 // циклом "вибір варіанту → примірка → підтвердження", що й прикраси на ялинці вище.
 const YARD=[
   {id:'fence',emoji:'🚧',name:'Паркан',base:'Старий паркан',opts:[
-    {e:'🌾',n:'Дерев’яний штакетник',t:'затишно',w:2,c:40},
-    {e:'🧱',n:'Кам’яна кладка',t:'статусно',w:3,c:70},
-    {e:'⚜️',n:'Кована решітка',t:'розкішно',w:4,c:110},
+    {e:'🌾',n:'Дерев’яний штакетник',t:'затишно',m:2,c:40},
+    {e:'🧱',n:'Кам’яна кладка',t:'статусно',m:3,c:70},
+    {e:'⚜️',n:'Кована решітка',t:'розкішно',m:4,c:110},
   ]},
   {id:'flowers',emoji:'🥀',name:'Клумба',base:'Зів’яла клумба',opts:[
-    {e:'❄️',n:'Зимові квіти',t:'сезонно',w:2,c:40},
-    {e:'🎄',n:'Ялинові гілки',t:'затишно',w:2,c:55},
-    {e:'🌟',n:'Світляна клумба',t:'статусно',w:3,c:90},
+    {e:'❄️',n:'Зимові квіти',t:'сезонно',m:2,c:40},
+    {e:'🎄',n:'Ялинові гілки',t:'затишно',m:2,c:55},
+    {e:'🌟',n:'Світляна клумба',t:'статусно',m:3,c:90},
   ]},
   {id:'roof',emoji:'🏚️',name:'Дашок',base:'Прохудилий дашок',opts:[
-    {e:'🟫',n:'Дерев’яна черепиця',t:'затишно',w:3,c:60},
-    {e:'⚪',n:'Білий сніжний дах',t:'сезонно',w:3,c:75},
-    {e:'🟥',n:'Різдвяна черепиця',t:'статусно',w:4,c:100},
+    {e:'🟫',n:'Дерев’яна черепиця',t:'затишно',m:3,c:60},
+    {e:'⚪',n:'Білий сніжний дах',t:'сезонно',m:3,c:75},
+    {e:'🟥',n:'Різдвяна черепиця',t:'статусно',m:4,c:100},
   ]},
   {id:'well',emoji:'🕳️',name:'Криниця',base:'Зарослий колодязь',opts:[
-    {e:'🪵',n:'Дерев’яний зруб',t:'затишно',w:2,c:50},
-    {e:'🪣',n:'Нове відро й ворот',t:'практично',w:3,c:65},
-    {e:'✨',n:'Святкова з гірляндою',t:'статусно',w:4,c:95},
+    {e:'🪵',n:'Дерев’яний зруб',t:'затишно',m:2,c:50},
+    {e:'🪣',n:'Нове відро й ворот',t:'практично',m:3,c:65},
+    {e:'✨',n:'Святкова з гірляндою',t:'статусно',m:4,c:95},
   ]},
 ];
 
@@ -352,7 +367,7 @@ function haptic(k){try{if(window.ChatUaBridge&&ChatUaBridge.haptic)ChatUaBridge.
 
 // ===================== STATE =====================
 const KEY='yolka_v1';
-const DEF=()=>({level:1,water:2,coins:60,stage:0,decor:{},forest:0,boost:{undo:2,shuffle:2,magnet:2},lastGift:'',mute:0,nomusic:0,wins:0,help:0,updated:0,yard:{},yardDone:0});
+const DEF=()=>({level:1,water:2,coins:60,wand:3,stage:0,decor:{},forest:0,boost:{undo:2,shuffle:2,magnet:2},lastGift:'',mute:0,nomusic:0,wins:0,help:0,updated:0,yard:{},yardDone:0});
 let S=DEF();
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(DEF(),JSON.parse(r))}catch(e){}
 function save(){S.updated=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}cloudSet(j)}
@@ -409,7 +424,7 @@ function treeSvg(){
   return h;
 }
 function renderHome(){
-  $('water').textContent=S.water;$('coins').textContent=S.coins;$('forest').textContent=S.forest;
+  $('water').textContent=S.water;$('coins').textContent=S.coins;$('forest').textContent=S.forest;$('wand').textContent=S.wand||0;
   $('stageName').textContent=STAGES[S.stage];
   $('tree').innerHTML=treeSvg();
   const gb=$('growBtn');
@@ -449,11 +464,20 @@ function slotClick(e){
 function buyDecor(id,i){const [s,p]=DECOR[i];if(S.decor[id]===s){closeModal();return}if(S.coins<p){toast('Не вистачає монет');return}
   S.coins-=p;S.decor[id]=s;save();closeModal();renderHome();haptic('success')}
 function rmDecor(id){delete S.decor[id];save();closeModal();renderHome()}
+const YARD_SPOT={fence:'ypFence',flowers:'ypFlowers',roof:'ypRoof',well:'ypWell'};
 function renderYard(){
   $('yardRow').innerHTML=YARD.map(z=>{
     const t=S.yard[z.id]||0,ic=t?z.opts[t-1].e:z.emoji;
     return `<button class="bst" onclick="yardClick('${z.id}')">${ico(ic)}<span>${z.name}</span>${t?'<b>✓</b>':''}</button>`;
   }).join('');
+  // Самі об'єкти подвір'я — видно просто на галявині навколо ялинки, не тільки в кнопках.
+  YARD.forEach(z=>{
+    const t=S.yard[z.id]||0,ic=t?z.opts[t-1].e:z.emoji,el=$(YARD_SPOT[z.id]);
+    if(el)el.textContent=ic;
+  });
+  // Що більше облаштовано подвір'я — то далі «відходить» камера, щоб усе помістилось.
+  const done=YARD.filter(z=>S.yard[z.id]).length;
+  $('treeWrap').style.transform=`scale(${(1-done*0.06).toFixed(2)})`;
 }
 function yardModalHtml(z,pick){
   const cur=S.yard[z.id]||0,curOpt=cur?z.opts[cur-1]:null;
@@ -462,13 +486,13 @@ function yardModalHtml(z,pick){
   if(pick!=null){
     const o=z.opts[pick];
     h+=`<div class="rew"><span>${ico(o.e)} ${o.n}</span></div><div class="mp">${o.t}</div>`;
-    h+=`<div class="rew"><span>${o.w} 💧</span><span>${o.c} 🪙</span></div>`;
+    h+=`<div class="rew"><span>${o.m} 🪄</span><span>${o.c} 🪙</span></div>`;
     h+=`<button class="btn green" onclick="yardConfirm('${z.id}',${pick})">Збудувати</button>`;
     h+=`<button class="btn ghost" onclick="yardClick('${z.id}')">Назад</button>`;
   }else{
     h+='<div class="grid grid3">';
     z.opts.forEach((o,i)=>{
-      h+=`<button onclick="yardPreview('${z.id}',${i})" ${cur===i+1?'disabled':''}>${ico(o.e)}<small>${o.w}💧·${o.c}🪙</small></button>`;
+      h+=`<button onclick="yardPreview('${z.id}',${i})" ${cur===i+1?'disabled':''}>${ico(o.e)}<small>${o.m}🪄·${o.c}🪙</small></button>`;
     });
     h+='</div><button class="btn ghost" onclick="closeModal()">Закрити</button>';
   }
@@ -478,24 +502,26 @@ function yardClick(id){modal(yardModalHtml(YARD.find(z=>z.id===id)))}
 function yardPreview(id,i){modal(yardModalHtml(YARD.find(z=>z.id===id),i));haptic('light')}
 function yardConfirm(id,i){
   const z=YARD.find(y=>y.id===id),o=z.opts[i];
-  if(S.water<o.w||S.coins<o.c){toast('Не вистачає 💧 або 🪙 — зіграй рівень');return}
-  S.water-=o.w;S.coins-=o.c;
+  if(S.wand<o.m||S.coins<o.c){toast('Не вистачає 🪄 або 🪙 — зіграй рівень');return}
+  S.wand-=o.m;S.coins-=o.c;
   const first=!S.yard[id];
   S.yard[id]=i+1;
   if(first)S.coins+=10;
   save();closeModal();renderHome();haptic('success');play('match');burst($('treeWrap'),14);
+  // «Магічна» побудова: об'єкт плавно виростає на галявині.
+  const el=$(YARD_SPOT[id]);if(el){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
   toast(`${ico(o.e)} ${o.n} готово!`+(first?' +10 🪙':''));
   if(YARD.every(y=>S.yard[y.id])&&!S.yardDone){
-    S.yardDone=1;S.water+=2;S.coins+=40;save();renderHome();
-    setTimeout(()=>modal(`<div class="mt">🏡 Подвір'я готове!</div><div class="mp">Ти облаштував усе довкола ялинки — справжня різдвяна листівка!</div><div class="rew"><span>+2 💧</span><span>+40 🪙</span></div><button class="btn gold" onclick="closeModal()">Чудово! 🎄</button>`),600);
+    S.yardDone=1;S.wand+=2;S.coins+=40;save();renderHome();
+    setTimeout(()=>modal(`<div class="mt">🏡 Подвір'я готове!</div><div class="mp">Ти облаштував усе довкола ялинки — справжня різдвяна листівка!</div><div class="rew"><span>+2 🪄</span><span>+40 🪙</span></div><button class="btn gold" onclick="closeModal()">Чудово! 🎄</button>`),600);
   }
 }
 function gift(){
   if(S.lastGift===today()){toast('Подарунок уже отримано. Приходь завтра!');return}
-  S.lastGift=today();S.water+=2;S.coins+=30;
+  S.lastGift=today();S.water+=2;S.coins+=30;S.wand=(S.wand||0)+1;
   const names=['undo','shuffle','magnet'],lbl={undo:'↩️',shuffle:'🔀',magnet:'🧲'},b=names[rand(3)];S.boost[b]++;
   save();renderHome();haptic('success');
-  modal(`<div class="mt">🎁 Подарунок дня</div><div class="rew"><span>+2 💧</span><span>+30 🪙</span><span>+1 ${lbl[b]}</span></div><button class="btn gold" onclick="closeModal()">Забрати</button>`);
+  modal(`<div class="mt">🎁 Подарунок дня</div><div class="rew"><span>+2 💧</span><span>+30 🪙</span><span>+1 🪄</span><span>+1 ${lbl[b]}</span></div><button class="btn gold" onclick="closeModal()">Забрати</button>`);
 }
 function share(){
   const text='Рости зі мною новорічну ялинку в ChatUa! 🎄 Збирай плитки й прикрашай її.';
@@ -580,13 +606,13 @@ function checkEnd(){
 function win(){
   G.over=true;
   const stars=G.revived?1:G.maxTray<=5?3:G.maxTray<=6?2:1;
-  const w=1+stars,c=15+stars*5;
-  S.water+=w;S.coins+=c;S.level++;S.wins++;
+  const w=1+stars,c=15+stars*5,m=stars===3?2:1;
+  S.water+=w;S.coins+=c;S.wand=(S.wand||0)+m;S.level++;S.wins++;
   let extra='';
   if(S.wins%3===0){const n=['undo','shuffle','magnet'],l={undo:'↩️',shuffle:'🔀',magnet:'🧲'},b=n[rand(3)];S.boost[b]++;extra=`<span>+1 ${l[b]}</span>`}
   save();haptic('success');
   modal(`<div class="mt">🎉 Рівень пройдено!</div><div class="stars">${ico('2b50').repeat(stars)}${ico('2b50').replace('<img','<img class="off"').repeat(3-stars)}</div>
-  <div class="rew"><span>+${w} 💧</span><span>+${c} 🪙</span>${extra}</div>
+  <div class="rew"><span>+${w} 💧</span><span>+${c} 🪙</span><span>+${m} 🪄</span>${extra}</div>
   <button class="btn green" onclick="startLevel()">Далі ▶</button><button class="btn ghost" onclick="goHome()">🌲 До ялинки</button>`);burst($('mc'),24);play('win');
 }
 function lose(){
