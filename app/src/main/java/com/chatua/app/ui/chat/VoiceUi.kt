@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +84,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
     val room by remember(remote) { voice.room(remote) }.collectAsState(initial = emptyList())
     val st by voice.state.collectAsState()
     val inHere = st?.chatRemoteId == remote
+    val speaking by voice.speaking.collectAsState()
     val meUser by (context.applicationContext as ChatUaApp).container.backend.user.collectAsState()
     val me = meUser?.uid
     val roomNow by androidx.compose.runtime.rememberUpdatedState(room)
@@ -109,6 +111,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                 ) {
                     room.forEach { p ->
                         val connected = p.uid == me || st?.peers?.get(p.uid) == true
+                        val isTalking = !p.muted && p.uid in speaking
                         Column(
                             Modifier.width(64.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,6 +122,9 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                                         .size(60.dp)
                                         .clip(CircleShape)
                                         .background(if (connected) Color(0xFF3F9E4F) else Color(0x55808080))
+                                        .then(
+                                            if (isTalking) Modifier.border(3.dp, Color(0xFF4FC3F7), CircleShape) else Modifier,
+                                        )
                                         .padding(2.dp),
                                 ) {
                                     Avatar(p.name, p.uid.hashCode().toLong(), ChatKind.CONTACT, size = 56.dp, uid = p.uid)
@@ -151,11 +157,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                             stringResource(if (st?.muted == true) R.string.vc_unmute else R.string.vc_mute),
                             active = st?.muted == true,
                         ) { voice.toggleMute() }
-                        VcRoundButton(
-                            if (st?.speaker == true) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                            stringResource(R.string.vc_speaker),
-                            active = st?.speaker == true,
-                        ) { voice.toggleSpeaker() }
+                        VcAudioRouteButton(voice, st?.audioRoute ?: com.chatua.app.audio.AudioRoute.SPEAKER)
                     }
                 }
             }
@@ -179,6 +181,35 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.back)) } },
     )
+}
+
+/** Кнопка маршруту звуку групового чату: тап показує список доступних виходів. */
+@Composable
+private fun VcAudioRouteButton(voice: com.chatua.app.voice.GroupVoiceManager, route: com.chatua.app.audio.AudioRoute) {
+    var menu by remember { mutableStateOf(false) }
+    val icon = when (route) {
+        com.chatua.app.audio.AudioRoute.SPEAKER -> Icons.Filled.VolumeUp
+        com.chatua.app.audio.AudioRoute.BLUETOOTH -> androidx.compose.material.icons.Icons.Filled.Bluetooth
+        com.chatua.app.audio.AudioRoute.WIRED -> androidx.compose.material.icons.Icons.Filled.Headset
+        com.chatua.app.audio.AudioRoute.EARPIECE -> Icons.Filled.VolumeOff
+    }
+    Box {
+        VcRoundButton(icon, stringResource(R.string.vc_speaker), active = route != com.chatua.app.audio.AudioRoute.EARPIECE) { menu = true }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            voice.availableAudioRoutes().forEach { r ->
+                val label = when (r) {
+                    com.chatua.app.audio.AudioRoute.SPEAKER -> R.string.audio_speaker
+                    com.chatua.app.audio.AudioRoute.BLUETOOTH -> R.string.audio_bluetooth
+                    com.chatua.app.audio.AudioRoute.WIRED -> R.string.audio_wired
+                    com.chatua.app.audio.AudioRoute.EARPIECE -> R.string.audio_earpiece
+                }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = { voice.selectAudioRoute(r); menu = false },
+                )
+            }
+        }
+    }
 }
 
 @Composable

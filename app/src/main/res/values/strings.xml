@@ -289,6 +289,10 @@
     <string name="call_hangup">Завершити</string>
     <string name="call_mute">Мікрофон</string>
     <string name="call_speaker">Динамік</string>
+    <string name="audio_speaker">Гучний зв'язок</string>
+    <string name="audio_earpiece">Телефон</string>
+    <string name="audio_wired">Навушники</string>
+    <string name="audio_bluetooth">Bluetooth</string>
     <string name="call_need_mic">Потрібен дозвіл на мікрофон</string>
     <string name="call_unavailable">Дзвінок недоступний</string>
     <string name="call_busy">Лінія зайнята</string>
@@ -425,7 +429,7 @@
     <string name="vc_in">🎙 Ви в голосовому чаті</string>
     <string name="vc_leave">Вийти</string>
     <string name="vc_busy">Спершу завершіть дзвінок</string>
-    <string name="vc_full">У голосовому чаті вже максимум учасників (6)</string>
+    <string name="vc_full">У голосовому чаті вже максимум учасників (10)</string>
     <string name="vc_failed">Не вдалося приєднатися до голосового чату</string>
     <string name="vc_started">🎙 Розпочато голосовий чат</string>
     <string name="vc_mute">Вимкнути мікрофон</string>

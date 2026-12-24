@@ -77,6 +77,8 @@ data class CallState(
     val screen: Boolean = false,
     /** Что показывает собеседник: 0 — ничего, 1 — камеру, 2 — экран. */
     val remoteVideo: Int = 0,
+    /** Куда сейчас идёт звук: динамик/у уха/наушники/Bluetooth. */
+    val audioRoute: com.chatua.app.audio.AudioRoute = com.chatua.app.audio.AudioRoute.EARPIECE,
 )
 
 /**
@@ -273,9 +275,15 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
     }
 
     fun toggleSpeaker() {
-        val on = !_state.value.speaker
-        audio().isSpeakerphoneOn = on
-        _state.value = _state.value.copy(speaker = on)
+        selectAudioRoute(if (_state.value.audioRoute == com.chatua.app.audio.AudioRoute.SPEAKER) com.chatua.app.audio.AudioRoute.EARPIECE else com.chatua.app.audio.AudioRoute.SPEAKER)
+    }
+
+    /** Какие маршруты звука сейчас физически доступны (наушники/гарнитура или нет). */
+    fun availableAudioRoutes(): List<com.chatua.app.audio.AudioRoute> = com.chatua.app.audio.AudioRouter.available(audio())
+
+    fun selectAudioRoute(route: com.chatua.app.audio.AudioRoute) {
+        com.chatua.app.audio.AudioRouter.select(audio(), route)
+        _state.value = _state.value.copy(audioRoute = route, speaker = route == com.chatua.app.audio.AudioRoute.SPEAKER)
     }
 
     // ---------- Сигналинг ----------

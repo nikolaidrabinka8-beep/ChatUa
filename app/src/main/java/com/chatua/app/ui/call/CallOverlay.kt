@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.ScreenShare
@@ -46,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -174,10 +177,7 @@ fun CallOverlay(calls: CallManager) {
                                 }
                             }
                         }
-                        RoundButton(
-                            if (st.speaker) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff, stringResource(R.string.call_speaker),
-                            if (st.speaker) accent else grey, labelColor, small = true,
-                        ) { calls.toggleSpeaker() }
+                        AudioRouteButton(calls, st.audioRoute, accent, grey, labelColor)
                     }
                     Spacer(Modifier.height(20.dp))
                     RoundButton(Icons.Filled.CallEnd, stringResource(R.string.call_hangup), Color(0xFFE53935), labelColor) { calls.hangup() }
@@ -218,6 +218,56 @@ private fun VideoView(calls: CallManager, track: VideoTrack?, mirror: Boolean, f
     }
     DisposableEffect(view) { onDispose { view.release() } }
     AndroidView(factory = { view }, modifier = modifier)
+}
+
+/** Кнопка маршруту звуку: тап відкриває список фізично доступних виходів (динамік/у вуха/навушники/Bluetooth). */
+@Composable
+private fun AudioRouteButton(
+    calls: CallManager,
+    route: com.chatua.app.audio.AudioRoute,
+    accent: Color,
+    grey: Color,
+    labelColor: Color,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val icon = when (route) {
+        com.chatua.app.audio.AudioRoute.SPEAKER -> Icons.Filled.VolumeUp
+        com.chatua.app.audio.AudioRoute.BLUETOOTH -> Icons.Filled.Bluetooth
+        com.chatua.app.audio.AudioRoute.WIRED -> Icons.Filled.Headset
+        com.chatua.app.audio.AudioRoute.EARPIECE -> Icons.Filled.VolumeOff
+    }
+    val active = route != com.chatua.app.audio.AudioRoute.EARPIECE
+    Box {
+        RoundButton(icon, stringResource(R.string.call_speaker), if (active) accent else grey, labelColor, small = true) {
+            menu = true
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            calls.availableAudioRoutes().forEach { r ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(audioRouteLabel(r))) },
+                    leadingIcon = {
+                        Icon(
+                            when (r) {
+                                com.chatua.app.audio.AudioRoute.SPEAKER -> Icons.Filled.VolumeUp
+                                com.chatua.app.audio.AudioRoute.BLUETOOTH -> Icons.Filled.Bluetooth
+                                com.chatua.app.audio.AudioRoute.WIRED -> Icons.Filled.Headset
+                                com.chatua.app.audio.AudioRoute.EARPIECE -> Icons.Filled.VolumeOff
+                            },
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = { calls.selectAudioRoute(r); menu = false },
+                )
+            }
+        }
+    }
+}
+
+private fun audioRouteLabel(r: com.chatua.app.audio.AudioRoute): Int = when (r) {
+    com.chatua.app.audio.AudioRoute.SPEAKER -> R.string.audio_speaker
+    com.chatua.app.audio.AudioRoute.BLUETOOTH -> R.string.audio_bluetooth
+    com.chatua.app.audio.AudioRoute.WIRED -> R.string.audio_wired
+    com.chatua.app.audio.AudioRoute.EARPIECE -> R.string.audio_earpiece
 }
 
 @Composable

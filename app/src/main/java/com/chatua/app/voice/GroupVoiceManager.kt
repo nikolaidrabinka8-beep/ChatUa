@@ -51,6 +51,7 @@ data class VoiceState(
     val title: String,
     val muted: Boolean = false,
     val speaker: Boolean = true,
+    val audioRoute: com.chatua.app.audio.AudioRoute = com.chatua.app.audio.AudioRoute.SPEAKER,
     /** uid → установлено ли аудио-соединение. */
     val peers: Map<String, Boolean> = emptyMap(),
 )
@@ -74,6 +75,11 @@ class GroupVoiceManager(
     private val _members = MutableStateFlow<List<VoiceParticipant>>(emptyList())
     /** Участники комнаты, в которой я сейчас нахожусь. */
     val members: StateFlow<List<VoiceParticipant>> = _members.asStateFlow()
+
+    private val _speaking = MutableStateFlow<Set<String>>(emptySet())
+    /** uid тех, кто прямо сейчас говорит (по уровню звука WebRTC-статистики) — для подсветки аватарки. */
+    val speaking: StateFlow<Set<String>> = _speaking.asStateFlow()
+    private var speakJob: Job? = null
 
     init {
         // Обычный звонок 1:1 забирает микрофон и аудио-режим: из голосового чата выходим.
@@ -177,6 +183,7 @@ class GroupVoiceManager(
                         }
                     }
                 }
+                startSpeakingMonitor()
             } catch (e: Exception) {
                 toast(R.string.vc_failed)
                 leave()
@@ -188,6 +195,8 @@ class GroupVoiceManager(
         val st = _state.value ?: return
         _state.value = null
         heartbeat?.cancel(); heartbeat = null
+        speakJob?.cancel(); speakJob = null
+        _speaking.value = emptySet()
         signalsReg?.remove(); signalsReg = null
         presenceReg?.remove(); presenceReg = null
         runCatching { voiceCol(st.chatRemoteId).document(myUid).delete() }
@@ -207,6 +216,43 @@ class GroupVoiceManager(
         _members.value = emptyList()
     }
 
+    /** Раз в ~700мс опрашивает уровень звука входящего аудио у каждого собеседника — кто говорит, у того подсветка. */
+    private fun startSpeakingMonitor() {
+        speakJob?.cancel()
+        speakJob = scope.launch {
+            while (true) {
+                delay(700)
+                val current = synchronized(peers) { peers.values.toList() }
+                if (current.isEmpty()) {
+                    if (_speaking.value.isNotEmpty()) _speaking.value = emptySet()
+                    continue
+                }
+                val talking = mutableSetOf<String>()
+                current.forEach { p ->
+                    val level = runCatching { audioLevelOf(p.pc) }.getOrNull()
+                    if (level != null && level > SPEAKING_THRESHOLD) talking += p.uid
+                }
+                _speaking.value = talking
+            }
+        }
+    }
+
+    private suspend fun audioLevelOf(pc: PeerConnection): Double? = suspendCancellableCoroutine { cont ->
+        try {
+            pc.getStats { report ->
+                var level: Double? = null
+                report.statsMap.values.forEach { stat ->
+                    if (stat.type == "inbound-rtp" && stat.members["kind"] == "audio") {
+                        (stat.members["audioLevel"] as? Double)?.let { level = it }
+                    }
+                }
+                if (cont.isActive) cont.resume(level)
+            }
+        } catch (e: Exception) {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
+
     fun toggleMute() {
         val st = _state.value ?: return
         val muted = !st.muted
@@ -217,9 +263,15 @@ class GroupVoiceManager(
 
     fun toggleSpeaker() {
         val st = _state.value ?: return
-        val on = !st.speaker
-        audio().isSpeakerphoneOn = on
-        _state.update { it?.copy(speaker = on) }
+        selectAudioRoute(if (st.audioRoute == com.chatua.app.audio.AudioRoute.SPEAKER) com.chatua.app.audio.AudioRoute.EARPIECE else com.chatua.app.audio.AudioRoute.SPEAKER)
+    }
+
+    fun availableAudioRoutes(): List<com.chatua.app.audio.AudioRoute> = com.chatua.app.audio.AudioRouter.available(audio())
+
+    fun selectAudioRoute(route: com.chatua.app.audio.AudioRoute) {
+        if (_state.value == null) return
+        com.chatua.app.audio.AudioRouter.select(audio(), route)
+        _state.update { it?.copy(audioRoute = route, speaker = route == com.chatua.app.audio.AudioRoute.SPEAKER) }
     }
 
     private fun startAudio() {
@@ -364,9 +416,13 @@ class GroupVoiceManager(
     }
 
     private companion object {
-        const val MAX_PEOPLE = 6
+        // Сетка «каждый с каждым»: больше людей — больше одновременных P2P-соединений на телефон
+        // (при 10 — по 9 на каждого). Для голоса это ещё терпимо, поэтому поднимаем потолок с 6 до 10;
+        // по-настоящему "без лимита", как в Telegram, можно только через свой медиа-сервер (SFU).
+        const val MAX_PEOPLE = 10
         const val STALE_MS = 90_000L
         const val SIGNAL_TTL_MS = 60_000L
+        const val SPEAKING_THRESHOLD = 0.03
     }
 }
 
