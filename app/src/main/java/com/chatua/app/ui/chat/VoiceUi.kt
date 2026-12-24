@@ -214,6 +214,31 @@ private fun VcAudioRouteButton(voice: com.chatua.app.voice.GroupVoiceManager, ro
     }
 }
 
+/**
+ * Плашка «Ви в голосовому чаті», видима на будь-якому екрані (не лише в самому чаті),
+ * поки активний [com.chatua.app.voice.GroupVoiceManager]. [hideForChatId] ховає її,
+ * коли користувач уже дивиться саме той чат (там є своя вбудована [VoiceBanner]).
+ */
+@Composable
+fun GlobalVoiceBanner(hideForChatId: Long?, onOpen: (Long) -> Unit) {
+    val voice = (LocalContext.current.applicationContext as ChatUaApp).container.voice
+    val st by voice.state.collectAsState()
+    val state = st ?: return
+    if (state.chatId == hideForChatId) return
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().clickable { onOpen(state.chatId) }) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                stringResource(R.string.vc_in) + " · " + state.title,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(stringResource(R.string.vc_open), color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
 @Composable
 private fun VcRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

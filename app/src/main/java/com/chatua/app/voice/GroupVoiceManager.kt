@@ -47,6 +47,7 @@ import kotlin.coroutines.resumeWithException
 data class VoiceParticipant(val uid: String, val name: String, val muted: Boolean)
 
 data class VoiceState(
+    val chatId: Long,
     val chatRemoteId: String,
     val title: String,
     val muted: Boolean = false,
@@ -156,7 +157,7 @@ class GroupVoiceManager(
         }
         myUid = me.uid
         myName = me.name
-        _state.value = VoiceState(chatRemote, chat.title)
+        _state.value = VoiceState(chat.id, chatRemote, chat.title)
         scope.launch {
             try {
                 val existing = voiceCol(chatRemote).get().await().documents

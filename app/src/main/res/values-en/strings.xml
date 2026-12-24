@@ -423,6 +423,7 @@
     <string name="vc_join">Join</string>
     <string name="vc_banner">🎙 Voice chat · %1$d</string>
     <string name="vc_in">🎙 You are in the voice chat</string>
+    <string name="vc_open">Open</string>
     <string name="vc_leave">Leave</string>
     <string name="vc_busy">Finish the call first</string>
     <string name="vc_full">The voice chat is full (10 people max)</string>

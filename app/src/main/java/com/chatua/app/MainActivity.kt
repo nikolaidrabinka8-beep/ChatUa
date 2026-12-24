@@ -33,6 +33,7 @@ import com.chatua.app.ui.auth.UsernameScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -217,6 +218,13 @@ class MainActivity : ComponentActivity() {
                             onOpenChat = { id -> nav.navigate("chat/$id") { popUpTo("home") } },
                         )
                     }
+                    val backStack by nav.currentBackStackEntryAsState()
+                    val currentChatId = backStack?.takeIf { it.destination.route == "chat/{chatId}" }
+                        ?.arguments?.getLong("chatId")
+                    com.chatua.app.ui.chat.GlobalVoiceBanner(
+                        hideForChatId = currentChatId,
+                        onOpen = { id -> nav.navigate("chat/$id") { launchSingleTop = true } },
+                    )
                     NavHost(
                         navController = nav,
                         startDestination = "home",

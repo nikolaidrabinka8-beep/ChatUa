@@ -427,6 +427,7 @@
     <string name="vc_join">Приєднатися</string>
     <string name="vc_banner">🎙 Голосовий чат · %1$d</string>
     <string name="vc_in">🎙 Ви в голосовому чаті</string>
+    <string name="vc_open">Відкрити</string>
     <string name="vc_leave">Вийти</string>
     <string name="vc_busy">Спершу завершіть дзвінок</string>
     <string name="vc_full">У голосовому чаті вже максимум учасників (10)</string>
