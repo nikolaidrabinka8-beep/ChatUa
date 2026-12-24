@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.VolumeOff
@@ -189,8 +191,8 @@ private fun VcAudioRouteButton(voice: com.chatua.app.voice.GroupVoiceManager, ro
     var menu by remember { mutableStateOf(false) }
     val icon = when (route) {
         com.chatua.app.audio.AudioRoute.SPEAKER -> Icons.Filled.VolumeUp
-        com.chatua.app.audio.AudioRoute.BLUETOOTH -> androidx.compose.material.icons.Icons.Filled.Bluetooth
-        com.chatua.app.audio.AudioRoute.WIRED -> androidx.compose.material.icons.Icons.Filled.Headset
+        com.chatua.app.audio.AudioRoute.BLUETOOTH -> Icons.Filled.Bluetooth
+        com.chatua.app.audio.AudioRoute.WIRED -> Icons.Filled.Headset
         com.chatua.app.audio.AudioRoute.EARPIECE -> Icons.Filled.VolumeOff
     }
     Box {
