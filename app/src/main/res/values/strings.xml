@@ -289,7 +289,7 @@
     <string name="call_hangup">Завершити</string>
     <string name="call_mute">Мікрофон</string>
     <string name="call_speaker">Динамік</string>
-    <string name="audio_speaker">Гучний зв'язок</string>
+    <string name="audio_speaker">Гучний зв\'язок</string>
     <string name="audio_earpiece">Телефон</string>
     <string name="audio_wired">Навушники</string>
     <string name="audio_bluetooth">Bluetooth</string>
