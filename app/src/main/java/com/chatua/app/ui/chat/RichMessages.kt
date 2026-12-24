@@ -99,6 +99,14 @@ object Rich {
         p[0].trim().toDouble() to p[1].trim().toDouble()
     }.getOrNull()
 
+    data class CallLog(val outcome: String, val durationSec: Long, val video: Boolean)
+
+    /** payload = "outcome:durationSec:video" (done/declined/no_answer/cancelled). */
+    fun decodeCall(s: String?): CallLog? = runCatching {
+        val p = s.orEmpty().split(":")
+        CallLog(p[0], p[1].toLong(), p[2] == "1")
+    }.getOrNull()
+
     /** Голоса лежат в реакциях: uid → индексы выбранных вариантов через запятую. */
     fun votes(reactions: String): Map<String, Set<Int>> =
         Reactions.parse(reactions).mapValues { (_, v) -> v.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet() }
@@ -216,6 +224,48 @@ fun LocationContent(message: MessageEntity, textColor: Color, accent: Color) {
         if (loc != null) {
             Text("%.5f, %.5f".format(loc.first, loc.second), fontSize = 14.sp, color = textColor.copy(alpha = 0.8f))
             Text(stringResource(R.string.loc_open), fontSize = 13.sp, color = accent, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Плашка дзвінка в чаті (MediaType.CALL): іконка + напис, що залежить від напрямку й результату, і кнопка передзвонити. */
+@Composable
+fun CallLogContent(message: MessageEntity, textColor: Color, accent: Color, onRedial: () -> Unit) {
+    val log = Rich.decodeCall(message.fileName)
+    val out = message.isOutgoing
+    val missed = log == null || log.outcome == "no_answer" || log.outcome == "cancelled"
+    val declined = log?.outcome == "declined"
+    val red = missed || declined
+    val label = when {
+        log == null -> message.text
+        log.outcome == "done" -> stringResource(
+            when {
+                out && log.video -> R.string.call_bubble_out_video_done
+                out -> R.string.call_bubble_out_done
+                log.video -> R.string.call_bubble_in_video_done
+                else -> R.string.call_bubble_in_done
+            },
+        )
+        log.outcome == "declined" -> stringResource(if (out) R.string.call_bubble_declined_out else R.string.call_bubble_declined_in)
+        log.outcome == "no_answer" && !out -> stringResource(if (log.video) R.string.call_bubble_missed_video else R.string.call_bubble_missed)
+        log.outcome == "no_answer" -> stringResource(R.string.call_log_no_answer)
+        !out -> stringResource(if (log.video) R.string.call_bubble_missed_video else R.string.call_bubble_missed)
+        else -> stringResource(R.string.call_bubble_cancelled)
+    }
+    val duration = log?.takeIf { it.outcome == "done" }?.let { "%02d:%02d".format(it.durationSec / 60, it.durationSec % 60) }
+    Row(
+        Modifier.widthIn(min = 180.dp).clickable(onClick = onRedial),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (log?.video == true) "📹" else "📞",
+            fontSize = 22.sp,
+            color = if (red) Color(0xFFE53935) else accent,
+            modifier = Modifier.padding(end = 10.dp),
+        )
+        Column {
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (red) Color(0xFFE53935) else textColor)
+            if (duration != null) Text(duration, fontSize = 13.sp, color = textColor.copy(alpha = 0.7f))
         }
     }
 }

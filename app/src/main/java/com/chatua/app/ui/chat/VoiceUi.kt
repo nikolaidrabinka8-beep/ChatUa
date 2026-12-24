@@ -4,17 +4,33 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,12 +42,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.chatua.app.ChatUaApp
 import com.chatua.app.R
 import com.chatua.app.data.ChatEntity
+import com.chatua.app.data.ChatKind
+import com.chatua.app.ui.Avatar
 
 @Composable
 fun VoiceBanner(chat: ChatEntity, onOpen: () -> Unit) {
@@ -75,21 +98,64 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.vc_title)) },
+        title = { Text(stringResource(R.string.vc_title) + " · " + chat.title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                room.forEach {
-                    Text(
-                        (if (it.uid == me) it.name + " (" + stringResource(R.string.vc_you) + ")" else it.name) +
-                            (if (it.muted) " · " + stringResource(R.string.vc_muted) else ""),
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Аватарки учасників у ряд — як кружечки у голосовому чаті Telegram: зелене кільце,
+                // якщо з'єднання встановлено, і перекреслений мікрофон у кутку, якщо хтось без звуку.
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    room.forEach { p ->
+                        val connected = p.uid == me || st?.peers?.get(p.uid) == true
+                        Column(
+                            Modifier.width(64.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(contentAlignment = Alignment.BottomEnd) {
+                                Box(
+                                    Modifier
+                                        .size(60.dp)
+                                        .clip(CircleShape)
+                                        .background(if (connected) Color(0xFF3F9E4F) else Color(0x55808080))
+                                        .padding(2.dp),
+                                ) {
+                                    Avatar(p.name, p.uid.hashCode().toLong(), ChatKind.CONTACT, size = 56.dp, uid = p.uid)
+                                }
+                                if (p.muted) {
+                                    Box(
+                                        Modifier.size(22.dp).clip(CircleShape)
+                                            .background(Color(0xFFE53935)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Filled.MicOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                            }
+                            Text(
+                                if (p.uid == me) stringResource(R.string.vc_you) else p.name,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (p.uid == me) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(top = 4.dp).widthIn(max = 64.dp),
+                            )
+                        }
+                    }
                 }
                 if (inHere) {
-                    OutlinedButton(onClick = { voice.toggleMute() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (st?.muted == true) R.string.vc_unmute else R.string.vc_mute))
-                    }
-                    OutlinedButton(onClick = { voice.toggleSpeaker() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.vc_speaker) + if (st?.speaker == true) " ✓" else "")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        VcRoundButton(
+                            if (st?.muted == true) Icons.Filled.MicOff else Icons.Filled.Mic,
+                            stringResource(if (st?.muted == true) R.string.vc_unmute else R.string.vc_mute),
+                            active = st?.muted == true,
+                        ) { voice.toggleMute() }
+                        VcRoundButton(
+                            if (st?.speaker == true) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                            stringResource(R.string.vc_speaker),
+                            active = st?.speaker == true,
+                        ) { voice.toggleSpeaker() }
                     }
                 }
             }
@@ -99,7 +165,7 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                 Button(
                     onClick = { voice.leave(); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.vc_leave)) }
+                ) { Icon(Icons.Filled.CallEnd, contentDescription = null, modifier = Modifier.size(18.dp)); Text(" " + stringResource(R.string.vc_leave)) }
             } else {
                 Button(onClick = {
                     if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -108,9 +174,23 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                         pending = join
                         perm.launch(Manifest.permission.RECORD_AUDIO)
                     }
-                }) { Text(stringResource(if (room.isEmpty()) R.string.vc_start else R.string.vc_join)) }
+                }) { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp)); Text(" " + stringResource(if (room.isEmpty()) R.string.vc_start else R.string.vc_join)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.back)) } },
     )
+}
+
+@Composable
+private fun VcRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(52.dp).clip(CircleShape)
+                .background(if (active) MaterialTheme.colorScheme.primary else Color(0x33808080)),
+        ) {
+            Icon(icon, contentDescription = label, tint = if (active) Color.White else MaterialTheme.colorScheme.onSurface)
+        }
+        Text(label, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    }
 }

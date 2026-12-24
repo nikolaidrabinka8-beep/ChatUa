@@ -957,6 +957,19 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                         scope.launch { listState.animateScrollToItem(index) }
                                     }
                                 },
+                                onCallBack = {
+                                    val peer = current?.peerUid
+                                    if (!peer.isNullOrBlank()) {
+                                        val name = current.title
+                                        val go = { (context.applicationContext as com.chatua.app.ChatUaApp).container.calls.start(peer, name) }
+                                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        ) go() else {
+                                            pendingCall = go
+                                            callPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    }
+                                },
                             )
                         }
                     }
@@ -1009,6 +1022,7 @@ private fun MessageBubble(
     onSaveSticker: () -> Unit,
     onDownload: () -> Unit,
     onQuoteClick: () -> Unit,
+    onCallBack: () -> Unit = {},
 ) {
     val colors = LocalChatColors.current
     val clipboard = LocalClipboardManager.current
@@ -1112,6 +1126,7 @@ private fun MessageBubble(
                         MediaType.POLL -> com.chatua.app.ui.chat.PollContent(message, myUid, textColor, quoteColor, onReact)
                         MediaType.LOCATION -> com.chatua.app.ui.chat.LocationContent(message, textColor, quoteColor)
                         MediaType.CONTACT -> com.chatua.app.ui.chat.ContactContent(message, textColor, quoteColor, onOpenUser)
+                        MediaType.CALL -> com.chatua.app.ui.chat.CallLogContent(message, textColor, quoteColor, onCallBack)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath

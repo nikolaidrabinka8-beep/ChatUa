@@ -34,6 +34,8 @@ object MediaType {
     const val POLL = 10
     const val LOCATION = 11
     const val CONTACT = 12
+    /** Запис про дзвінок 1-на-1: payload = "outcome:durationSec:video" (done/declined/no_answer/cancelled). */
+    const val CALL = 13
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

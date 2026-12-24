@@ -298,6 +298,17 @@
     <string name="call_log_cancelled">📞 Скасований дзвінок</string>
     <string name="call_missed">Пропущений дзвінок</string>
     <string name="call_duration">Розмова тривала %1$s</string>
+    <!-- Плашка дзвінка в чаті (MediaType.CALL): напис залежить від напрямку й результату -->
+    <string name="call_bubble_in_done">Вхідний дзвінок</string>
+    <string name="call_bubble_out_done">Вихідний дзвінок</string>
+    <string name="call_bubble_in_video_done">Вхідний відеодзвінок</string>
+    <string name="call_bubble_out_video_done">Вихідний відеодзвінок</string>
+    <string name="call_bubble_missed">Пропущений дзвінок</string>
+    <string name="call_bubble_missed_video">Пропущений відеодзвінок</string>
+    <string name="call_bubble_declined_out">Відхилено</string>
+    <string name="call_bubble_declined_in">Ви відхилили дзвінок</string>
+    <string name="call_bubble_cancelled">Скасовано</string>
+    <string name="call_bubble_redial">Передзвонити</string>
     <string name="call_camera">Камера</string>
     <string name="call_screen">Екран</string>
     <string name="call_need_camera">Потрібен дозвіл на камеру</string>

@@ -94,6 +94,8 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
     private var candidatesReg: ListenerRegistration? = null
     private var callRef: DocumentReference? = null
     private var isCaller = false
+    /** Было ли в этом звонке видео (камера/экран) хоть раз — для записи в истории чата. */
+    private var hadVideo = false
     private var pc: PeerConnection? = null
     private var track: AudioTrack? = null
     private var pendingOffer: SessionDescription? = null
@@ -160,6 +162,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         pendingOffer = SessionDescription(SessionDescription.Type.OFFER, sdp)
         callRef = doc.reference
         isCaller = false
+        hadVideo = false
         val name = doc.getString("callerName").orEmpty().ifBlank { context.getString(R.string.default_user) }
         _state.value = CallState(CallPhase.INCOMING, name, doc.getString("callerId").orEmpty())
         listenCall(doc.reference)
@@ -180,6 +183,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
         }
         if (_state.value.phase != CallPhase.IDLE) return
         isCaller = true
+        hadVideo = false
         _state.value = CallState(CallPhase.OUTGOING, peerName, peerUid)
         scope.launch {
             try {
@@ -456,17 +460,20 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
             note != null -> toast(note)
         }
         if (missed) showMissed(before.peerName)
-        // Запись о звонке в чат пишет звонивший: так её видят оба.
+        // Запись о звонке в чат пишет звонивший: так её видят оба (как отдельная «плашка звонка»).
         if (wasCaller && before.peerUid.isNotEmpty()) {
-            val text = when {
-                duration != null -> context.getString(R.string.call_log_done, duration)
+            val outcome = when {
+                seconds >= 0 -> "done"
                 note == R.string.call_busy || note == R.string.call_unavailable -> null
-                note == R.string.call_declined -> context.getString(R.string.call_log_declined)
-                note == R.string.call_no_answer -> context.getString(R.string.call_log_no_answer)
-                before.phase == CallPhase.OUTGOING -> context.getString(R.string.call_log_cancelled)
+                note == R.string.call_declined -> "declined"
+                note == R.string.call_no_answer -> "no_answer"
+                before.phase == CallPhase.OUTGOING -> "cancelled"
                 else -> null
             }
-            if (text != null) scope.launch(Dispatchers.IO) { backend.logCall(before.peerUid, text) }
+            if (outcome != null) {
+                val video = hadVideo
+                scope.launch(Dispatchers.IO) { backend.logCall(before.peerUid, outcome, seconds.coerceAtLeast(0), video) }
+            }
         }
     }
 
@@ -512,6 +519,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
                 val cap = enumerator.createCapturer(name, null) ?: error("no capturer")
                 beginVideo(cap, screencast = false, width = 960, height = 540, fps = 24)
                 _state.update { it.copy(camera = true, screen = false) }
+                hadVideo = true
                 publishVideoFlag("camera")
                 startService(camera = true)
             } catch (e: Exception) {
@@ -537,6 +545,7 @@ class CallManager(private val context: Context, private val backend: FirebaseBac
                 val h = ((dm.heightPixels * scale).toInt() / 2) * 2
                 beginVideo(cap, screencast = true, width = w, height = h, fps = 15)
                 _state.update { it.copy(camera = false, screen = true) }
+                hadVideo = true
                 publishVideoFlag("screen")
             } catch (e: Exception) {
                 startService()

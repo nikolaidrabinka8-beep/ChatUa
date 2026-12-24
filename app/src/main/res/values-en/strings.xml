@@ -294,6 +294,17 @@
     <string name="call_log_cancelled">📞 Cancelled call</string>
     <string name="call_missed">Missed call</string>
     <string name="call_duration">Call lasted %1$s</string>
+    <!-- Call entry bubble in chat (MediaType.CALL): wording depends on direction and outcome -->
+    <string name="call_bubble_in_done">Incoming call</string>
+    <string name="call_bubble_out_done">Outgoing call</string>
+    <string name="call_bubble_in_video_done">Incoming video call</string>
+    <string name="call_bubble_out_video_done">Outgoing video call</string>
+    <string name="call_bubble_missed">Missed call</string>
+    <string name="call_bubble_missed_video">Missed video call</string>
+    <string name="call_bubble_declined_out">Declined</string>
+    <string name="call_bubble_declined_in">You declined the call</string>
+    <string name="call_bubble_cancelled">Cancelled</string>
+    <string name="call_bubble_redial">Call back</string>
     <string name="call_camera">Camera</string>
     <string name="call_screen">Screen</string>
     <string name="call_need_camera">Camera permission is required</string>

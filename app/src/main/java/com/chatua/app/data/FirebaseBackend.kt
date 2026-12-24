@@ -1501,10 +1501,21 @@ class FirebaseBackend(
         }
     }
 
-    /** Пишет в личный чат с [peerUid] запись о звонке (обычным сообщением). */
-    suspend fun logCall(peerUid: String, text: String) {
+    /**
+     * Пишет в личный чат с [peerUid] запись о звонке — особым сообщением (MediaType.CALL),
+     * чтобы в обоих чатах оно выглядело как отдельная «плашка звонка», как в Telegram.
+     * [outcome]: done | declined | no_answer | cancelled. Пишет всегда звонивший — так её видят оба.
+     */
+    suspend fun logCall(peerUid: String, outcome: String, durationSec: Long, video: Boolean) {
         val chat = dao.getChatByPeer(peerUid) ?: return
-        sendMessage(chat, text)
+        val text = when (outcome) {
+            "done" -> s(R.string.call_log_done, "%02d:%02d".format(durationSec / 60, durationSec % 60))
+            "declined" -> s(R.string.call_log_declined)
+            "no_answer" -> s(R.string.call_log_no_answer)
+            else -> s(R.string.call_log_cancelled)
+        }
+        val payload = "$outcome:$durationSec:${if (video) 1 else 0}"
+        sendMessage(chat, text, mediaType = MediaType.CALL, payload = payload)
     }
 
     // ---------- Закреп (несколько сообщений сразу, как в Telegram) ----------
