@@ -47,10 +47,10 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .yprop{position:absolute;pointer-events:auto;background:none;border:0;padding:6px;filter:drop-shadow(0 3px 3px #0007);transition:transform .15s}
 .yprop:active{transform:scale(.92)}
 .yprop .yic img,.yprop .yic svg{width:46px;height:46px;display:block}
-#ypFence{left:-2%;bottom:6%}
-#ypWell{left:-2%;bottom:32%}
-#ypRoof{right:-2%;bottom:32%}
-#ypFlowers{right:-2%;bottom:6%}
+#ypFence{left:-4%;bottom:7%}
+#ypWell{left:14%;bottom:4%}
+#ypRoof{right:14%;bottom:4%}
+#ypFlowers{right:-4%;bottom:7%}
 .ypin{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:12px;
   background:linear-gradient(#8be86b,#3f9e2e);border:2px solid #fff;color:#fff;font-size:11px;font-weight:900;
   display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px #0006;line-height:1}
@@ -459,7 +459,8 @@ const BULBS=[[100,112],[156,108],[86,146],[170,150],[64,178],[192,182],[100,205]
 function treeSvg(){
   const s=S.stage;let h='';
   h+='<defs><radialGradient id="glow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient></defs>';
-  h+='<ellipse cx="150" cy="340" rx="138" ry="17" fill="#b9d3f0"/><ellipse cx="150" cy="337" rx="128" ry="14" fill="#fff"/><ellipse cx="150" cy="336" rx="70" ry="8" fill="#0002"/>';
+  h+='<ellipse cx="150" cy="341" rx="175" ry="19" fill="#b9d3f0"/><ellipse cx="150" cy="338" rx="162" ry="16" fill="#fff"/><ellipse cx="150" cy="336" rx="70" ry="8" fill="#0002"/>';
+  h+='<ellipse cx="38" cy="340" rx="30" ry="7" fill="#eef6ff"/><ellipse cx="262" cy="340" rx="30" ry="7" fill="#eef6ff"/>';
   if(s<=1){
     const w=s===0?120:170,img=s===0?IMG.seedling:IMG.herb;
     h+=`<image href="${img}" x="${150-w/2}" y="${338-w*.94}" width="${w}" height="${w}"/>`;
