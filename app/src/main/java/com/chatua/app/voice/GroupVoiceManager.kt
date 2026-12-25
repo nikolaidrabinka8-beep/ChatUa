@@ -33,14 +33,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
+import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpSender
+import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoCapturer
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -53,14 +66,18 @@ data class VoiceState(
     val muted: Boolean = false,
     val speaker: Boolean = true,
     val audioRoute: com.chatua.app.audio.AudioRoute = com.chatua.app.audio.AudioRoute.SPEAKER,
+    /** Включена ли у меня камера в этом групповом чате. */
+    val camera: Boolean = false,
     /** uid → установлено ли аудио-соединение. */
     val peers: Map<String, Boolean> = emptyMap(),
 )
 
 /**
- * Голосовой чат в группе: полносвязная сеть WebRTC (каждый с каждым), только звук, до 6 человек.
+ * Голосовой (и, опционально, видео-) чат в группе: полносвязная сеть WebRTC (каждый с каждым), до 10 человек.
  * Присутствие: `chats/{id}/voice/{uid}` (с пульсом), сигналы: `chats/{id}/voiceSignals`.
  * Новичок звонит всем, кто уже в комнате; при одновременном входе спор решается по uid.
+ * У каждого peer-соединения видео-транссивер заводится сразу (sendrecv) — камеру потом
+ * включают/выключают без пересогласования, просто подменяя дорожку у отправителя.
  */
 class GroupVoiceManager(
     private val context: Context,
@@ -89,15 +106,29 @@ class GroupVoiceManager(
         }
     }
 
+    // Видео: своя камера, общая для всех peer-соединений комнаты.
+    val eglBase: EglBase by lazy { EglBase.create() }
+    val localVideo = MutableStateFlow<VideoTrack?>(null)
+    /** uid → его видеодорожка (если он сейчас шарит камеру). */
+    val remoteVideos = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
+    private var capturer: VideoCapturer? = null
+    private var videoHelper: SurfaceTextureHelper? = null
+    private var videoSource: VideoSource? = null
+    private var videoTrack: VideoTrack? = null
+
     private val factory: PeerConnectionFactory by lazy {
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions(),
         )
-        PeerConnectionFactory.builder().createPeerConnectionFactory()
+        PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
     }
 
     private class Peer(val uid: String, val pc: PeerConnection, val offerer: Boolean) {
         var remoteSet = false
+        var videoSender: RtpSender? = null
         val pending = mutableListOf<IceCandidate>()
     }
 
@@ -168,7 +199,7 @@ class GroupVoiceManager(
                     return@launch
                 }
                 startAudio()
-                ContextCompat.startForegroundService(context, Intent(context, CallService::class.java))
+                startService()
                 // Сначала объявляем себя в комнате, потом звоним тем, кто уже там.
                 voiceCol(chatRemote).document(myUid).set(
                     mapOf("name" to myName, "muted" to false, "ts" to FieldValue.serverTimestamp()),
@@ -206,15 +237,89 @@ class GroupVoiceManager(
             peers.clear()
         }
         early.clear()
+        remoteVideos.value = emptyMap()
         runCatching { audioTrack?.setEnabled(false); audioTrack?.dispose() }
         runCatching { audioSource?.dispose() }
         audioTrack = null; audioSource = null
+        val cap = capturer; val texture = videoHelper; val source = videoSource; val t = videoTrack
+        capturer = null; videoHelper = null; videoSource = null; videoTrack = null
+        localVideo.value = null
+        if (cap != null) {
+            scope.launch(Dispatchers.Default) {
+                runCatching { cap.stopCapture() }
+                runCatching { cap.dispose() }
+                runCatching { t?.dispose() }
+                runCatching { source?.dispose() }
+                runCatching { texture?.dispose() }
+            }
+        }
         runCatching {
             audio().mode = AudioManager.MODE_NORMAL
             audio().isSpeakerphoneOn = false
         }
         context.stopService(Intent(context, CallService::class.java))
         _members.value = emptyList()
+    }
+
+    // ---------- Камера ----------
+    fun startCamera() {
+        if (_state.value == null || _state.value?.camera == true) return
+        scope.launch {
+            try {
+                val enumerator = Camera2Enumerator(context)
+                val name = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+                    ?: enumerator.deviceNames.firstOrNull() ?: error("no camera")
+                val cap = enumerator.createCapturer(name, null) ?: error("no capturer")
+                val texture = SurfaceTextureHelper.create("vc_capture", eglBase.eglBaseContext)
+                val source = factory.createVideoSource(false)
+                cap.initialize(texture, context, source.capturerObserver)
+                cap.startCapture(640, 480, 24)
+                val t = factory.createVideoTrack("vcvideo_$myUid", source)
+                capturer = cap; videoHelper = texture; videoSource = source; videoTrack = t
+                localVideo.value = t
+                synchronized(peers) { peers.values.toList() }.forEach { it.videoSender?.setTrack(t, false) }
+                _state.update { it?.copy(camera = true) }
+                startService(camera = true)
+            } catch (e: Exception) {
+                toast(R.string.call_unavailable)
+            }
+        }
+    }
+
+    fun switchCamera() {
+        (capturer as? CameraVideoCapturer)?.switchCamera(null)
+    }
+
+    fun stopCamera() {
+        scope.launch {
+            stopCameraInternal()
+            if (_state.value != null) startService()
+        }
+    }
+
+    private suspend fun stopCameraInternal() {
+        val cap = capturer; val texture = videoHelper; val source = videoSource; val t = videoTrack
+        capturer = null; videoHelper = null; videoSource = null; videoTrack = null
+        localVideo.value = null
+        _state.update { it?.copy(camera = false) }
+        synchronized(peers) { peers.values.toList() }.forEach { runCatching { it.videoSender?.setTrack(null, false) } }
+        if (cap == null) return
+        withContext(Dispatchers.Default) {
+            runCatching { cap.stopCapture() }
+            runCatching { cap.dispose() }
+            runCatching { t?.dispose() }
+            runCatching { source?.dispose() }
+            runCatching { texture?.dispose() }
+        }
+    }
+
+    private fun startService(camera: Boolean = false) {
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, CallService::class.java).putExtra("camera", camera),
+            )
+        }
     }
 
     /** Раз в ~700мс опрашивает уровень звука входящего аудио у каждого собеседника — кто говорит, у того подсветка. */
@@ -301,6 +406,7 @@ class GroupVoiceManager(
         val p = synchronized(peers) { peers.remove(uid) } ?: return
         runCatching { p.pc.close() }
         _state.update { st -> st?.copy(peers = st.peers - uid) }
+        remoteVideos.update { it - uid }
     }
 
     // ---------- Сигналы ----------
@@ -384,9 +490,20 @@ class GroupVoiceManager(
             override fun onRemoveStream(p0: MediaStream?) {}
             override fun onDataChannel(p0: org.webrtc.DataChannel?) {}
             override fun onRenegotiationNeeded() {}
+            override fun onTrack(p0: RtpTransceiver?) {
+                val t = p0?.receiver?.track()
+                if (t is VideoTrack) remoteVideos.update { it + (uid to t) }
+            }
         }) ?: error("PeerConnection")
         audioTrack?.let { pc.addTrack(it, listOf("voice")) }
         val peer = Peer(uid, pc, offerer)
+        // Видео-транссивер заводим сразу (sendrecv): камеру потом включают/выключают без пересогласования.
+        val videoTx = pc.addTransceiver(
+            MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV),
+        )
+        peer.videoSender = videoTx.sender
+        videoTrack?.let { peer.videoSender?.setTrack(it, false) }
         synchronized(peers) { peers[uid] = peer }
         _state.update { st -> st?.copy(peers = st.peers + (uid to false)) }
         return peer
