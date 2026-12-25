@@ -77,6 +77,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".push.BootReceiver"
             android:exported="false">
             <intent-filter>

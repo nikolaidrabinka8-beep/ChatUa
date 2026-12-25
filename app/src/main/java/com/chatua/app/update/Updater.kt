@@ -1,7 +1,9 @@
 package com.chatua.app.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -88,7 +90,12 @@ class Updater(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Запускает системную установку скачанного APK. */
+    /**
+     * Запускает установку скачанного APK через PackageInstaller.Session — тот же стабильный
+     * ключ подписи, что и у установленной версии, поэтому система видит в этом обновление
+     * поверх (а не новый пакет): данные приложения не трогаются, пользователь просто жмёт
+     * один системный диалог «Оновити», без шагов «встановлення невідомого застосунку».
+     */
     fun install() {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             _state.value = UpdateState.NEED_PERMISSION
@@ -103,13 +110,61 @@ class Updater(private val context: Context, private val scope: CoroutineScope) {
             _state.value = UpdateState.ERROR
             return
         }
+        scope.launch(Dispatchers.IO) {
+            val ok = runCatching { installViaSession(file) }.isSuccess
+            if (!ok) withContext(Dispatchers.Main) { installViaFileProvider(file) }
+        }
+    }
+
+    /** Вызывает [UpdateInstallReceiver], когда PackageInstaller.Session закончила установку успехом. */
+    fun onInstalled() {
+        _state.value = UpdateState.IDLE
+        _info.value = null
+        runCatching { apkFile().delete() }
+        // Переоткрываем приложение сами — иначе человек остаётся на системном экране установки.
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        launch?.let { runCatching { context.startActivity(it) } }
+    }
+
+    /** Отказ/сбой на системном диалоге подтверждения — возвращаемся к кнопке «Встановити». */
+    fun onInstallFailed() {
+        _state.value = if (_info.value != null) UpdateState.READY else UpdateState.ERROR
+    }
+
+    private fun installViaSession(file: File) {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT >= 31) {
+                runCatching { setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED) }
+            }
+        }
+        val sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            file.inputStream().use { input ->
+                session.openWrite("chatua_update", 0, file.length()).use { out ->
+                    input.copyTo(out)
+                    session.fsync(out)
+                }
+            }
+            val intent = Intent(context, UpdateInstallReceiver::class.java).setPackage(context.packageName)
+            val pending = PendingIntent.getBroadcast(
+                context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            session.commit(pending.intentSender)
+        }
+    }
+
+    /** Запасной путь (діалог «Встановити» через файл), якщо сесія PackageInstaller не вдалася. */
+    private fun installViaFileProvider(file: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         context.startActivity(
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        _state.value = UpdateState.READY
     }
 
     private fun apkFile() = File(File(context.cacheDir, "updates").apply { mkdirs() }, "ChatUa.apk")
