@@ -3,3 +3,4 @@
 - Fluent UI Emoji 3D (microsoft/fluentui-emoji) — MIT
 - Kenney UI Pack, Interface Sounds, Particle Pack (ereborstudios/kenney-ui-pack, Calinou/kenney-particle-pack) — CC0
 - Музика (новорічна): "Wintery loop" від Emma_MA — CC0 (zuujis-cc0/opengameart-music-77) і "Cheerful Christmas Time" від Tarush Singhal — CC0 (zuujis-cc0/opengameart-music-13)
+- Піксель-арт засніжена ялинка (Terrain/trees_winter.png, стадії росту дерева) — Liberated Pixel Cup base assets, сет "Winter" (github.com/ElizaWy/LPC) — OGA-BY 3.0, джерело: opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
