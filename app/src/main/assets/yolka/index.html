@@ -47,10 +47,10 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .yprop{position:absolute;pointer-events:auto;background:none;border:0;padding:6px;filter:drop-shadow(0 3px 3px #0007);transition:transform .15s}
 .yprop:active{transform:scale(.92)}
 .yprop .yic img,.yprop .yic svg{width:46px;height:46px;display:block}
-#ypFence{left:1%;bottom:3%}
-#ypRoof{left:17%;bottom:1%}
-#ypFlowers{right:1%;bottom:3%}
-#ypWell{right:17%;bottom:1%}
+#ypFence{left:-2%;bottom:6%}
+#ypWell{left:-2%;bottom:32%}
+#ypRoof{right:-2%;bottom:32%}
+#ypFlowers{right:-2%;bottom:6%}
 .ypin{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:12px;
   background:linear-gradient(#8be86b,#3f9e2e);border:2px solid #fff;color:#fff;font-size:11px;font-weight:900;
   display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px #0006;line-height:1}
@@ -540,27 +540,22 @@ function renderYard(){
   const done=YARD.filter(z=>S.yard[z.id]).length;
   $('treeWrap').style.transform=`scale(${(1-done*0.06).toFixed(2)})`;
 }
-function yardModalHtml(z,pick){
+function yardModalHtml(z){
   const cur=S.yard[z.id]||0,curOpt=cur?z.opts[cur-1]:null;
   let h=`<div class="mt">${YICON[z.id][cur]} ${z.name}</div>`;
   h+=`<div class="mp">Зараз: ${curOpt?curOpt.n:z.base}</div>`;
-  if(pick!=null){
-    const o=z.opts[pick];
-    h+=`<div class="rew"><span>${YICON[z.id][pick+1]} ${o.n}</span></div><div class="mp">${o.t}</div>`;
-    h+=`<div class="rew"><span>${o.m} 🪄</span><span>${o.c} 🪙</span></div>`;
-    h+=`<button class="btn green" onclick="yardConfirm('${z.id}',${pick})">Збудувати</button>`;
-    h+=`<button class="btn ghost" onclick="yardClick('${z.id}')">Назад</button>`;
+  if(cur>=z.opts.length){
+    h+='<div class="mp">🎉 Максимальний рівень!</div><button class="btn ghost" onclick="closeModal()">Закрити</button>';
   }else{
-    h+='<div class="grid grid3">';
-    z.opts.forEach((o,i)=>{
-      h+=`<button onclick="yardPreview('${z.id}',${i})" ${cur===i+1?'disabled':''}>${YICON[z.id][i+1]}<small>${o.m}🪄·${o.c}🪙</small></button>`;
-    });
-    h+='</div><button class="btn ghost" onclick="closeModal()">Закрити</button>';
+    const o=z.opts[cur],cant=S.wand<o.m||S.coins<o.c;
+    h+=`<div class="rew"><span>${YICON[z.id][cur+1]} ${o.n}</span></div><div class="mp">${o.t}</div>`;
+    h+=`<div class="rew"><span>${o.m} 🪄</span><span>${o.c} 🪙</span></div>`;
+    h+=`<button class="btn green" onclick="yardConfirm('${z.id}',${cur})" ${cant?'disabled':''}>Поліпшити</button>`;
+    h+='<button class="btn ghost" onclick="closeModal()">Закрити</button>';
   }
   return h;
 }
 function yardClick(id){modal(yardModalHtml(YARD.find(z=>z.id===id)))}
-function yardPreview(id,i){modal(yardModalHtml(YARD.find(z=>z.id===id),i));haptic('light')}
 function yardConfirm(id,i){
   const z=YARD.find(y=>y.id===id),o=z.opts[i];
   if(S.wand<o.m||S.coins<o.c){toast('Не вистачає 🪄 або 🪙 — зіграй рівень');return}
