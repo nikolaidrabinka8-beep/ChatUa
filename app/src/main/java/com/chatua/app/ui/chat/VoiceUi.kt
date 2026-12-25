@@ -127,7 +127,12 @@ fun VoiceDialog(chat: ChatEntity, onDismiss: () -> Unit, onStarted: () -> Unit) 
                     room.forEach { p ->
                         val connected = p.uid == me || st?.peers?.get(p.uid) == true
                         val isTalking = !p.muted && p.uid in speaking
-                        val videoTrack = if (p.uid == me) localVideo else remoteVideos[p.uid]
+                        // Своё видео — по мгновенному локальному состоянию (без ожидания Firestore),
+                        // чужое — только когда презенс-документ подтверждает, что камера ещё включена
+                        // (иначе после выключения камеры у собеседника остался бы замороженный кадр).
+                        val videoTrack = if (p.uid == me) {
+                            if (st?.camera == true) localVideo else null
+                        } else if (p.camera) remoteVideos[p.uid] else null
                         Column(
                             Modifier.width(if (videoTrack != null) 96.dp else 64.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

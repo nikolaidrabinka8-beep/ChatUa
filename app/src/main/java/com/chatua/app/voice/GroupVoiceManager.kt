@@ -57,7 +57,7 @@ import org.webrtc.VideoTrack
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-data class VoiceParticipant(val uid: String, val name: String, val muted: Boolean)
+data class VoiceParticipant(val uid: String, val name: String, val muted: Boolean, val camera: Boolean = false)
 
 data class VoiceState(
     val chatId: Long,
@@ -173,7 +173,7 @@ class GroupVoiceManager(
     private fun activeOrNull(d: DocumentSnapshot, now: Long): VoiceParticipant? {
         val ts = d.getTimestamp("ts", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: now
         if (now - ts > STALE_MS) return null
-        return VoiceParticipant(d.id, d.getString("name").orEmpty(), d.getBoolean("muted") ?: false)
+        return VoiceParticipant(d.id, d.getString("name").orEmpty(), d.getBoolean("muted") ?: false, d.getBoolean("camera") ?: false)
     }
 
     // ---------- Вход и выход ----------
@@ -202,7 +202,7 @@ class GroupVoiceManager(
                 startService()
                 // Сначала объявляем себя в комнате, потом звоним тем, кто уже там.
                 voiceCol(chatRemote).document(myUid).set(
-                    mapOf("name" to myName, "muted" to false, "ts" to FieldValue.serverTimestamp()),
+                    mapOf("name" to myName, "muted" to false, "camera" to false, "ts" to FieldValue.serverTimestamp()),
                 ).await()
                 listenSignals(chatRemote)
                 listenPresence(chatRemote)
@@ -279,6 +279,7 @@ class GroupVoiceManager(
                 localVideo.value = t
                 synchronized(peers) { peers.values.toList() }.forEach { it.videoSender?.setTrack(t, false) }
                 _state.update { it?.copy(camera = true) }
+                _state.value?.chatRemoteId?.let { runCatching { voiceCol(it).document(myUid).update("camera", true) } }
                 startService(camera = true)
             } catch (e: Exception) {
                 toast(R.string.call_unavailable)
@@ -301,7 +302,9 @@ class GroupVoiceManager(
         val cap = capturer; val texture = videoHelper; val source = videoSource; val t = videoTrack
         capturer = null; videoHelper = null; videoSource = null; videoTrack = null
         localVideo.value = null
+        val chatRemote = _state.value?.chatRemoteId
         _state.update { it?.copy(camera = false) }
+        if (chatRemote != null) runCatching { voiceCol(chatRemote).document(myUid).update("camera", false) }
         synchronized(peers) { peers.values.toList() }.forEach { runCatching { it.videoSender?.setTrack(null, false) } }
         if (cap == null) return
         withContext(Dispatchers.Default) {
