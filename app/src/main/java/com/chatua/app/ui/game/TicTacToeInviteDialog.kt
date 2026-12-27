@@ -48,18 +48,19 @@ fun TicTacToeInviteDialog(ttt: TicTacToeBackend, onDismiss: () -> Unit, onOpenGa
             } else {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(friends, key = { it.id }) { chat ->
+                        val title = chat.displayTitle()
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(chat.displayTitle(), fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(title, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             TextButton(
                                 enabled = chat.id !in sending,
                                 onClick = {
                                     val peer = chat.peerUid ?: return@TextButton
                                     sending = sending + chat.id
                                     scope.launch {
-                                        val gameId = ttt.challenge(peer, chat.displayTitle())
+                                        val gameId = ttt.challenge(peer, title)
                                         if (gameId != null) onOpenGame(gameId) else sending = sending - chat.id
                                     }
                                 },
