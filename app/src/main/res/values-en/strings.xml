@@ -563,4 +563,7 @@
     <string name="photo_unsplash">Find a photo (Unsplash)</string>
     <string name="wallpaper_from_gallery">From phone gallery</string>
     <string name="wallpaper_from_unsplash">Photo from Unsplash</string>
+    <string name="games_title">Games</string>
+    <string name="yolka_game_name">Christmas Tree</string>
+    <string name="yolka_game_subtitle">Grow a tree and play match-3</string>
 </resources>

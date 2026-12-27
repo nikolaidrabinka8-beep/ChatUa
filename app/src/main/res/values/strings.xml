@@ -567,4 +567,7 @@
     <string name="photo_unsplash">Знайти фото (Unsplash)</string>
     <string name="wallpaper_from_gallery">Із галереї телефону</string>
     <string name="wallpaper_from_unsplash">Фото з Unsplash</string>
+    <string name="games_title">Ігри</string>
+    <string name="yolka_game_name">Ялинка</string>
+    <string name="yolka_game_subtitle">Виростіть ялинку й зіграйте у трійку</string>
 </resources>
