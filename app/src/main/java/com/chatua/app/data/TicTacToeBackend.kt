@@ -26,6 +26,8 @@ data class TttState(
     val round: Int = 0,
     /** true — гру завершено остаточно (хтось натиснув «Завершити гру»), далі вона лише для перегляду. */
     val finished: Boolean = false,
+    /** Індекси 3 клітинок виграшної лінії, щоб підсвітити їх; порожньо, якщо нічия або гра триває. */
+    val winLine: List<Int> = emptyList(),
 )
 
 private val LINES = listOf(
@@ -34,10 +36,11 @@ private val LINES = listOf(
     listOf(0, 4, 8), listOf(2, 4, 6),
 )
 
-/** Повертає 1 або 2, якщо на дошці є виграшна лінія, інакше null. */
-private fun tttWinnerMark(board: List<Int>): Int? {
-    for ((a, b, c) in LINES) {
-        if (board[a] != 0 && board[a] == board[b] && board[b] == board[c]) return board[a]
+/** Якщо на дошці є виграшна лінія — повертає її мітку (1 або 2) і індекси 3 клітинок, інакше null. */
+private fun tttWinner(board: List<Int>): Pair<Int, List<Int>>? {
+    for (line in LINES) {
+        val (a, b, c) = line
+        if (board[a] != 0 && board[a] == board[b] && board[b] == board[c]) return board[a] to line
     }
     return null
 }
@@ -72,6 +75,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "p2Score" to 0,
                     "round" to 0,
                     "finished" to false,
+                    "winLine" to emptyList<Int>(),
                     "createdAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -109,6 +113,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                         p2Score = (snap.getLong("p2Score") ?: 0L).toInt(),
                         round = (snap.getLong("round") ?: 0L).toInt(),
                         finished = snap.getBoolean("finished") ?: false,
+                        winLine = (snap.get("winLine") as? List<Long>)?.map { it.toInt() } ?: emptyList(),
                     ),
                 )
             }
@@ -127,7 +132,8 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
         if (state.finished || state.winner != null || state.turn != uid || state.board.getOrNull(index) != 0) return
         val mark = if (uid == state.p1) 1 else 2
         val board = state.board.toMutableList().also { it[index] = mark }
-        val win = tttWinnerMark(board)
+        val result = tttWinner(board)
+        val win = result?.first
         val draw = win == null && board.none { it == 0 }
         val winner = when {
             win != null -> uid
@@ -148,6 +154,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "winner" to winner,
                     "p1Score" to p1Score,
                     "p2Score" to p2Score,
+                    "winLine" to (result?.second ?: emptyList<Int>()),
                 ),
             ).await()
         }.isSuccess
@@ -171,6 +178,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "turn" to starter,
                     "winner" to null,
                     "round" to round,
+                    "winLine" to emptyList<Int>(),
                 ),
             ).await()
         }

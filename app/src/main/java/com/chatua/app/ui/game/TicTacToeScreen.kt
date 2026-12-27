@@ -133,12 +133,13 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                         items(9) { i ->
                             val mark = s.board.getOrElse(i) { 0 }
                             val clickable = !s.finished && s.winner == null && s.turn == myUid && mark == 0
+                            val won = i in s.winLine
                             Box(
                                 Modifier
                                     .padding(4.dp)
                                     .aspectRatio(1f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.badge)
+                                    .background(if (won) colors.accentText.copy(alpha = 0.3f) else colors.badge)
                                     .clickable(enabled = clickable) { scope.launch { ttt.move(s, i) } },
                                 contentAlignment = Alignment.Center,
                             ) {
