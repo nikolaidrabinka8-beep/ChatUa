@@ -1527,6 +1527,17 @@ class FirebaseBackend(
         sendMessage(chat, s(R.string.ttt_log_invite), mediaType = MediaType.GAME_TTT, payload = gameId)
     }
 
+    /** Пише у чат з [peerUid] підсумок зіграного раунду «Хрестики-нолики»: переможця (або нічию) і рахунок пари. */
+    suspend fun sendGameResult(peerUid: String, p1Name: String, p1Score: Int, p2Name: String, p2Score: Int, winnerName: String?) {
+        val chat = dao.getChatByPeer(peerUid) ?: return
+        val text = if (winnerName != null) {
+            s(R.string.ttt_result_win, winnerName, p1Name, p1Score, p2Score, p2Name)
+        } else {
+            s(R.string.ttt_result_draw, p1Name, p1Score, p2Score, p2Name)
+        }
+        sendMessage(chat, text, mediaType = MediaType.TEXT)
+    }
+
     // ---------- Закреп (несколько сообщений сразу, как в Telegram) ----------
     /** Закрепляет сообщение, если оно ещё не закреплено, иначе открепляет. Хранит не больше 20 последних. */
     suspend fun togglePinned(chat: ChatEntity, message: MessageEntity): String? {

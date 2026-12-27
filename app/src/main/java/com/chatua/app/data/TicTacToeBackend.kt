@@ -19,6 +19,11 @@ data class TttState(
     val turn: String = "",
     /** uid переможця, "draw" при нічиї, або null поки гра триває. */
     val winner: String? = null,
+    /** Рахунок перемог за весь час спілкування цієї пари в цій партії (переживає «Зіграти знову»). */
+    val p1Score: Int = 0,
+    val p2Score: Int = 0,
+    /** Лічильник раундів: використовується лише щоб по черзі міняти, хто ходить першим. */
+    val round: Int = 0,
 )
 
 private val LINES = listOf(
@@ -38,7 +43,8 @@ private fun tttWinnerMark(board: List<Int>): Int? {
 /**
  * Гра «Хрестики-нолики» 1 на 1 між двома акаунтами ChatUa: партія — документ у колекції
  * `ttt`, обидва гравці читають і пишуть його напряму (без власного сервера), запрошення
- * надсилається звичайним повідомленням у чат (MediaType.GAME_TTT).
+ * надсилається звичайним повідомленням у чат (MediaType.GAME_TTT), а підсумок кожного
+ * раунду (хто переміг і загальний рахунок) — окремим текстовим повідомленням.
  */
 class TicTacToeBackend(private val backend: FirebaseBackend) {
     private fun db() = backend.firestore
@@ -60,6 +66,9 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "board" to List(9) { 0 },
                     "turn" to uid,
                     "winner" to null,
+                    "p1Score" to 0,
+                    "p2Score" to 0,
+                    "round" to 0,
                     "createdAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -93,6 +102,9 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                         p2Name = snap.getString("p2Name").orEmpty(),
                         turn = snap.getString("turn").orEmpty(),
                         winner = snap.getString("winner"),
+                        p1Score = (snap.getLong("p1Score") ?: 0L).toInt(),
+                        p2Score = (snap.getLong("p2Score") ?: 0L).toInt(),
+                        round = (snap.getLong("round") ?: 0L).toInt(),
                     ),
                 )
             }
@@ -100,7 +112,11 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
         awaitClose { reg.remove() }
     }
 
-    /** Хід у клітинку [index]; клієнт сам перевіряє чергу й виграш перед записом. */
+    /**
+     * Хід у клітинку [index]; клієнт сам перевіряє чергу й виграш перед записом. Якщо хід
+     * завершує партію (перемога чи нічия), той самий клієнт одразу пише в чат підсумок —
+     * хто переміг і загальний рахунок цієї пари.
+     */
     suspend fun move(state: TttState, index: Int) {
         val uid = myUid() ?: return
         val d = db() ?: return
@@ -108,15 +124,49 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
         val mark = if (uid == state.p1) 1 else 2
         val board = state.board.toMutableList().also { it[index] = mark }
         val win = tttWinnerMark(board)
+        val draw = win == null && board.none { it == 0 }
         val winner = when {
             win != null -> uid
-            board.none { it == 0 } -> "draw"
+            draw -> "draw"
             else -> null
         }
         val next = if (uid == state.p1) state.p2 else state.p1
+        var p1Score = state.p1Score
+        var p2Score = state.p2Score
+        if (win != null) {
+            if (uid == state.p1) p1Score++ else p2Score++
+        }
+        val ok = runCatching {
+            d.collection("ttt").document(state.id).update(
+                mapOf(
+                    "board" to board,
+                    "turn" to next,
+                    "winner" to winner,
+                    "p1Score" to p1Score,
+                    "p2Score" to p2Score,
+                ),
+            ).await()
+        }.isSuccess
+        if (ok && winner != null) {
+            val peer = if (uid == state.p1) state.p2 else state.p1
+            val winnerName = if (win != null) (if (uid == state.p1) state.p1Name else state.p2Name) else null
+            backend.sendGameResult(peer, state.p1Name, p1Score, state.p2Name, p2Score, winnerName)
+        }
+    }
+
+    /** «Зіграти знову»: та сама пара й рахунок, чиста дошка; першим ходить той, хто минулого разу був другим. */
+    suspend fun restart(state: TttState) {
+        val d = db() ?: return
+        val round = state.round + 1
+        val starter = if (round % 2 == 0) state.p1 else state.p2
         runCatching {
             d.collection("ttt").document(state.id).update(
-                mapOf("board" to board, "turn" to next, "winner" to winner),
+                mapOf(
+                    "board" to List(9) { 0 },
+                    "turn" to starter,
+                    "winner" to null,
+                    "round" to round,
+                ),
             ).await()
         }
     }

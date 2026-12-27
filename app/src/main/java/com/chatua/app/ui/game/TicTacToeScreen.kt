@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -93,9 +94,12 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                     val oppName = (if (mine) s.p2Name else s.p1Name).ifBlank { "…" }
                     val meName = (if (mine) s.p1Name else s.p2Name).ifBlank { "…" }
 
+                    val myScore = if (mine) s.p1Score else s.p2Score
+                    val oppScore = if (mine) s.p2Score else s.p1Score
+
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         PlayerTag(meName, "❌".takeIf { mine } ?: "⭕", highlight = s.winner == null && s.turn == myUid)
-                        Text("—", color = colors.meta, fontSize = 18.sp)
+                        Text("$myScore : $oppScore", color = colors.meta, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                         PlayerTag(oppName, "⭕".takeIf { mine } ?: "❌", highlight = s.winner == null && s.turn != myUid)
                     }
 
@@ -138,6 +142,13 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                                     fontSize = 40.sp,
                                 )
                             }
+                        }
+                    }
+
+                    if (s.winner != null) {
+                        Spacer(Modifier.height(18.dp))
+                        Button(onClick = { scope.launch { ttt.restart(s) } }) {
+                            Text(stringResource(R.string.ttt_restart))
                         }
                     }
                 }

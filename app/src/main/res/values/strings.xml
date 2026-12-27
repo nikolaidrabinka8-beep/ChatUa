@@ -585,4 +585,7 @@
     <string name="ttt_you_lose">Перемога суперника</string>
     <string name="ttt_draw">Нічия</string>
     <string name="ttt_exit">Вийти</string>
+    <string name="ttt_restart">Зіграти знову</string>
+    <string name="ttt_result_win">🎮 Хрестики-нолики завершено: перемагає %1$s! Рахунок — %2$s %3$d : %4$d %5$s</string>
+    <string name="ttt_result_draw">🎮 Хрестики-нолики завершено: нічия. Рахунок — %1$s %2$d : %3$d %4$s</string>
 </resources>
