@@ -570,4 +570,19 @@
     <string name="games_title">Ігри</string>
     <string name="yolka_game_name">Ялинка</string>
     <string name="yolka_game_subtitle">Виростіть ялинку й зіграйте у трійку</string>
+    <string name="ttt_game_name">Хрестики-нолики</string>
+    <string name="ttt_game_subtitle">Зіграйте 1 на 1 із другом</string>
+    <string name="ttt_pick_friend">Викликати на гру</string>
+    <string name="ttt_no_friends">У вас поки немає співрозмовників, яких можна викликати</string>
+    <string name="ttt_challenge">Викликати</string>
+    <string name="ttt_log_invite">⭕ Запрошення у «Хрестики-нолики»</string>
+    <string name="ttt_bubble_title">Хрестики-нолики</string>
+    <string name="ttt_bubble_open">Відкрити гру</string>
+    <string name="ttt_not_found">Гру не знайдено</string>
+    <string name="ttt_your_turn">Ваш хід</string>
+    <string name="ttt_opponent_turn">Хід суперника</string>
+    <string name="ttt_you_win">Ви перемогли!</string>
+    <string name="ttt_you_lose">Перемога суперника</string>
+    <string name="ttt_draw">Нічия</string>
+    <string name="ttt_exit">Вийти</string>
 </resources>

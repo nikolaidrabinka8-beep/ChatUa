@@ -27,7 +27,7 @@ import com.chatua.app.ui.settings.SettingsScreen
 
 /** Главный экран с пятью вкладками и плавающей панелью снизу. */
 @Composable
-fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, onHelp: () -> Unit = {}, onAdmin: () -> Unit = {}, listVm: ChatListViewModel = viewModel()) {
+fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, onHelp: () -> Unit = {}, onAdmin: () -> Unit = {}, onOpenGame: (String) -> Unit = {}, listVm: ChatListViewModel = viewModel()) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
     val tab = Tab.entries[tabIndex]
     val unread by listVm.totalUnread.collectAsStateWithLifecycle()
@@ -50,7 +50,7 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
                 Tab.GAME -> if (gameOpen) {
                     GameScreen(bottomInset = 0.dp, onExit = { gameOpen = false })
                 } else {
-                    GamesListScreen(bottomInset = barInset, onOpenGame = { gameOpen = true })
+                    GamesListScreen(bottomInset = barInset, onOpenYolka = { gameOpen = true }, onOpenGame = onOpenGame)
                 }
                 Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(

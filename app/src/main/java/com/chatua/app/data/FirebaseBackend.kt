@@ -1518,6 +1518,15 @@ class FirebaseBackend(
         sendMessage(chat, text, mediaType = MediaType.CALL, payload = payload)
     }
 
+    /**
+     * Пише у чат з [peerUid] запрошення зіграти в «Хрестики-нолики» — особливим повідомленням
+     * (MediaType.GAME_TTT), payload = id партії в колекції ttt, щоб другий гравець міг її відкрити.
+     */
+    suspend fun sendGameInvite(peerUid: String, gameId: String) {
+        val chat = dao.getChatByPeer(peerUid) ?: return
+        sendMessage(chat, s(R.string.ttt_log_invite), mediaType = MediaType.GAME_TTT, payload = gameId)
+    }
+
     // ---------- Закреп (несколько сообщений сразу, как в Telegram) ----------
     /** Закрепляет сообщение, если оно ещё не закреплено, иначе открепляет. Хранит не больше 20 последних. */
     suspend fun togglePinned(chat: ChatEntity, message: MessageEntity): String? {

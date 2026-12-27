@@ -69,6 +69,16 @@ service cloud.firestore {
         && request.resource.data.giftWater > resource.data.get('giftWater', 0);
     }
 
+    // Міні-гра «Хрестики-нолики»: партію бачать і міняють лише двоє її учасників.
+    match /ttt/{gameId} {
+      allow create: if request.auth != null
+        && request.resource.data.p1 == request.auth.uid
+        && request.resource.data.p2 is string;
+      allow read, update: if request.auth != null
+        && (resource.data.p1 == request.auth.uid || resource.data.p2 == request.auth.uid);
+      allow delete: if false;
+    }
+
     // Фото профиля (uid) и фото группы/канала (g_<chatId>): ~20 КБ.
     match /avatars/{id} {
       allow read: if request.auth != null;

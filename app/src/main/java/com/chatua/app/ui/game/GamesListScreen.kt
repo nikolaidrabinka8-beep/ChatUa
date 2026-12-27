@@ -25,30 +25,49 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chatua.app.ChatUaApp
 import com.chatua.app.ui.theme.LocalChatColors
 
-private data class GameEntry(val emoji: String, val titleRes: Int, val subtitleRes: Int)
+private enum class GameKind { SOLO, CHALLENGE }
+private data class GameEntry(val emoji: String, val titleRes: Int, val subtitleRes: Int, val kind: GameKind)
 
 private val GAMES = listOf(
-    GameEntry("\uD83C\uDF84", R.string.yolka_game_name, R.string.yolka_game_subtitle),
+    GameEntry("\uD83C\uDF84", R.string.yolka_game_name, R.string.yolka_game_subtitle, GameKind.SOLO),
+    GameEntry("\u2B55", R.string.ttt_game_name, R.string.ttt_game_subtitle, GameKind.CHALLENGE),
 )
 
 /**
- * Список доступних міні-ігор. Натискання на вкладку «Гра» відкриває цей список,
- * а вже вибір конкретної гри зі списку відкриває саму гру (наразі лише «Ялинка»).
+ * Список доступних міні-ігор. Натискання на вкладку «Гра» відкриває цей список:
+ * «Ялинка» відкривається одразу, а «Хрестики-нолики» спершу просить обрати друга,
+ * якого викликати на партію.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GamesListScreen(bottomInset: Dp, onOpenGame: () -> Unit) {
+fun GamesListScreen(bottomInset: Dp, onOpenYolka: () -> Unit, onOpenGame: (String) -> Unit) {
     val colors = LocalChatColors.current
+    val context = LocalContext.current
+    val ttt = (context.applicationContext as ChatUaApp).container.ttt
+    var showInvite by remember { mutableStateOf(false) }
+    if (showInvite) {
+        TicTacToeInviteDialog(
+            ttt = ttt,
+            onDismiss = { showInvite = false },
+            onOpenGame = { id -> showInvite = false; onOpenGame(id) },
+        )
+    }
     Scaffold(
         containerColor = colors.screen,
         topBar = {
@@ -69,7 +88,12 @@ fun GamesListScreen(bottomInset: Dp, onOpenGame: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenGame() }
+                        .clickable {
+                            when (game.kind) {
+                                GameKind.SOLO -> onOpenYolka()
+                                GameKind.CHALLENGE -> showInvite = true
+                            }
+                        }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

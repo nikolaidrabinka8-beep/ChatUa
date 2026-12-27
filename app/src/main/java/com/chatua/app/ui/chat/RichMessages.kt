@@ -270,6 +270,22 @@ fun CallLogContent(message: MessageEntity, textColor: Color, accent: Color, onRe
     }
 }
 
+/** Плашка запрошення у «Хрестики-нолики» (MediaType.GAME_TTT): payload (fileName) = id партії. */
+@Composable
+fun GameInviteContent(message: MessageEntity, textColor: Color, accent: Color, onOpen: (String) -> Unit) {
+    val gameId = message.fileName
+    Row(
+        Modifier.widthIn(min = 200.dp).clickable(enabled = !gameId.isNullOrBlank()) { gameId?.let(onOpen) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⭕❌", fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
+        Column {
+            Text(stringResource(R.string.ttt_bubble_title), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = textColor)
+            Text(stringResource(R.string.ttt_bubble_open), fontSize = 13.sp, color = accent)
+        }
+    }
+}
+
 @Composable
 fun ContactContent(message: MessageEntity, textColor: Color, accent: Color, onOpen: (String, String) -> Unit) {
     val c = Rich.decodeContact(message.fileName)

@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
                                 onBlocked = { nav.navigate("blocked") },
                                 onHelp = { nav.navigate("help") },
                                 onAdmin = { nav.navigate("admin") },
+                                onOpenGame = { gameId -> nav.navigate("ttt/$gameId") },
                             )
                         }
                         composable(
@@ -252,6 +253,16 @@ class MainActivity : ComponentActivity() {
                                 onOpenInfo = { id -> nav.navigate("info/$id") },
                                 onOpenUser = { uid, id, name -> nav.navigate("user/$uid/$id?name=${android.net.Uri.encode(name)}") },
                                 onOpenShared = { id -> nav.navigate("shared/$id") },
+                                onOpenGame = { gameId -> nav.navigate("ttt/$gameId") },
+                            )
+                        }
+                        composable(
+                            route = "ttt/{gameId}",
+                            arguments = listOf(navArgument("gameId") { type = NavType.StringType }),
+                        ) { entry ->
+                            com.chatua.app.ui.game.TicTacToeScreen(
+                                gameId = entry.arguments?.getString("gameId").orEmpty(),
+                                onExit = { nav.popBackStack() },
                             )
                         }
                         composable(

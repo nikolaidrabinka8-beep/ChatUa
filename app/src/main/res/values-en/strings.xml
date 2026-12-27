@@ -566,4 +566,19 @@
     <string name="games_title">Games</string>
     <string name="yolka_game_name">Christmas Tree</string>
     <string name="yolka_game_subtitle">Grow a tree and play match-3</string>
+    <string name="ttt_game_name">Tic-Tac-Toe</string>
+    <string name="ttt_game_subtitle">Play 1 on 1 with a friend</string>
+    <string name="ttt_pick_friend">Challenge to a game</string>
+    <string name="ttt_no_friends">You don\'t have any chats to challenge yet</string>
+    <string name="ttt_challenge">Challenge</string>
+    <string name="ttt_log_invite">⭕ Tic-Tac-Toe invitation</string>
+    <string name="ttt_bubble_title">Tic-Tac-Toe</string>
+    <string name="ttt_bubble_open">Open game</string>
+    <string name="ttt_not_found">Game not found</string>
+    <string name="ttt_your_turn">Your turn</string>
+    <string name="ttt_opponent_turn">Opponent\'s turn</string>
+    <string name="ttt_you_win">You won!</string>
+    <string name="ttt_you_lose">Opponent won</string>
+    <string name="ttt_draw">Draw</string>
+    <string name="ttt_exit">Exit</string>
 </resources>

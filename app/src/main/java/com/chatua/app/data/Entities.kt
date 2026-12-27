@@ -36,6 +36,8 @@ object MediaType {
     const val CONTACT = 12
     /** Запис про дзвінок 1-на-1: payload = "outcome:durationSec:video" (done/declined/no_answer/cancelled). */
     const val CALL = 13
+    /** Запрошення у гру «Хрестики-нолики»: payload (fileName) = id документа гри в колекції ttt. */
+    const val GAME_TTT = 14
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

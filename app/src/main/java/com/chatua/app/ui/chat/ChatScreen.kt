@@ -153,7 +153,7 @@ private fun statusLine(context: Context, status: PeerStatus): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: (String, Long, String) -> Unit = { _, _, _ -> }, onOpenShared: (Long) -> Unit = {}, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: (String, Long, String) -> Unit = { _, _, _ -> }, onOpenShared: (Long) -> Unit = {}, onOpenGame: (String) -> Unit = {}, vm: ChatViewModel = viewModel()) {
     val chat by vm.chat.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val botTyping by vm.isTyping.collectAsStateWithLifecycle()
@@ -970,6 +970,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                         }
                                     }
                                 },
+                                onOpenGame = onOpenGame,
                             )
                         }
                     }
@@ -1023,6 +1024,7 @@ private fun MessageBubble(
     onDownload: () -> Unit,
     onQuoteClick: () -> Unit,
     onCallBack: () -> Unit = {},
+    onOpenGame: (String) -> Unit = {},
 ) {
     val colors = LocalChatColors.current
     val clipboard = LocalClipboardManager.current
@@ -1127,6 +1129,7 @@ private fun MessageBubble(
                         MediaType.LOCATION -> com.chatua.app.ui.chat.LocationContent(message, textColor, quoteColor)
                         MediaType.CONTACT -> com.chatua.app.ui.chat.ContactContent(message, textColor, quoteColor, onOpenUser)
                         MediaType.CALL -> com.chatua.app.ui.chat.CallLogContent(message, textColor, quoteColor, onCallBack)
+                        MediaType.GAME_TTT -> com.chatua.app.ui.chat.GameInviteContent(message, textColor, quoteColor, onOpenGame)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath
