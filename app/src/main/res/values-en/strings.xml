@@ -584,4 +584,7 @@
     <string name="ttt_restart">Play again</string>
     <string name="ttt_result_win">🎮 Tic-Tac-Toe finished: %1$s wins! Score — %2$s %3$d : %4$d %5$s</string>
     <string name="ttt_result_draw">🎮 Tic-Tac-Toe finished: draw. Score — %1$s %2$d : %3$d %4$s</string>
+    <string name="ttt_finish">End game</string>
+    <string name="ttt_finished_status">Game ended</string>
+    <string name="ttt_game_over">🏁 Tic-Tac-Toe is over. Final score: %1$s %2$d : %3$d %4$s</string>
 </resources>

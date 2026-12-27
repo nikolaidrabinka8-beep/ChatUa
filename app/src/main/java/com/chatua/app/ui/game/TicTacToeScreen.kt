@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +59,7 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
     val myUid = container.backend.user.collectAsStateWithLifecycle().value?.uid
     val initial: TttState? = null
     val state by remember(gameId) { ttt.observe(gameId) }.collectAsStateWithLifecycle(initialValue = initial)
+    val s = state
     val colors = LocalChatColors.current
     val scope = rememberCoroutineScope()
 
@@ -73,6 +75,13 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
+                actions = {
+                    if (s != null && !s.finished) {
+                        IconButton(onClick = { scope.launch { ttt.finish(s); onExit() } }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.ttt_finish))
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.appBar,
                     titleContentColor = colors.onAppBar,
@@ -80,7 +89,6 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
             )
         },
     ) { padding ->
-        val s = state
         Column(
             Modifier.fillMaxSize().padding(padding).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -106,6 +114,7 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                     Spacer(Modifier.height(18.dp))
 
                     val status = when {
+                        s.finished -> stringResource(R.string.ttt_finished_status)
                         s.winner == "draw" -> stringResource(R.string.ttt_draw)
                         s.winner == myUid -> stringResource(R.string.ttt_you_win)
                         s.winner != null -> stringResource(R.string.ttt_you_lose)
@@ -123,7 +132,7 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                     ) {
                         items(9) { i ->
                             val mark = s.board.getOrElse(i) { 0 }
-                            val clickable = s.winner == null && s.turn == myUid && mark == 0
+                            val clickable = !s.finished && s.winner == null && s.turn == myUid && mark == 0
                             Box(
                                 Modifier
                                     .padding(4.dp)
@@ -145,10 +154,15 @@ fun TicTacToeScreen(gameId: String, onExit: () -> Unit) {
                         }
                     }
 
-                    if (s.winner != null) {
+                    if (s.winner != null && !s.finished) {
                         Spacer(Modifier.height(18.dp))
-                        Button(onClick = { scope.launch { ttt.restart(s) } }) {
-                            Text(stringResource(R.string.ttt_restart))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(onClick = { scope.launch { ttt.restart(s) } }) {
+                                Text(stringResource(R.string.ttt_restart))
+                            }
+                            Button(onClick = { scope.launch { ttt.finish(s); onExit() } }) {
+                                Text(stringResource(R.string.ttt_finish))
+                            }
                         }
                     }
                 }

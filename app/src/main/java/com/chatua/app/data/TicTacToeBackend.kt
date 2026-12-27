@@ -24,6 +24,8 @@ data class TttState(
     val p2Score: Int = 0,
     /** Лічильник раундів: використовується лише щоб по черзі міняти, хто ходить першим. */
     val round: Int = 0,
+    /** true — гру завершено остаточно (хтось натиснув «Завершити гру»), далі вона лише для перегляду. */
+    val finished: Boolean = false,
 )
 
 private val LINES = listOf(
@@ -69,6 +71,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "p1Score" to 0,
                     "p2Score" to 0,
                     "round" to 0,
+                    "finished" to false,
                     "createdAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -105,6 +108,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                         p1Score = (snap.getLong("p1Score") ?: 0L).toInt(),
                         p2Score = (snap.getLong("p2Score") ?: 0L).toInt(),
                         round = (snap.getLong("round") ?: 0L).toInt(),
+                        finished = snap.getBoolean("finished") ?: false,
                     ),
                 )
             }
@@ -120,7 +124,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
     suspend fun move(state: TttState, index: Int) {
         val uid = myUid() ?: return
         val d = db() ?: return
-        if (state.winner != null || state.turn != uid || state.board.getOrNull(index) != 0) return
+        if (state.finished || state.winner != null || state.turn != uid || state.board.getOrNull(index) != 0) return
         val mark = if (uid == state.p1) 1 else 2
         val board = state.board.toMutableList().also { it[index] = mark }
         val win = tttWinnerMark(board)
@@ -156,6 +160,7 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
 
     /** «Зіграти знову»: та сама пара й рахунок, чиста дошка; першим ходить той, хто минулого разу був другим. */
     suspend fun restart(state: TttState) {
+        if (state.finished) return
         val d = db() ?: return
         val round = state.round + 1
         val starter = if (round % 2 == 0) state.p1 else state.p2
@@ -168,6 +173,20 @@ class TicTacToeBackend(private val backend: FirebaseBackend) {
                     "round" to round,
                 ),
             ).await()
+        }
+    }
+
+    /** «Завершити гру» остаточно: далі партія лише для перегляду, у чат пишеться підсумковий рахунок. */
+    suspend fun finish(state: TttState) {
+        if (state.finished) return
+        val uid = myUid() ?: return
+        val d = db() ?: return
+        val ok = runCatching {
+            d.collection("ttt").document(state.id).update(mapOf("finished" to true)).await()
+        }.isSuccess
+        if (ok) {
+            val peer = if (uid == state.p1) state.p2 else state.p1
+            backend.sendGameOver(peer, state.p1Name, state.p1Score, state.p2Name, state.p2Score)
         }
     }
 }
