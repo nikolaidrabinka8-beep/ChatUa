@@ -42,21 +42,22 @@ import com.chatua.app.ChatUaApp
 import com.chatua.app.ui.theme.LocalChatColors
 
 private enum class GameKind { SOLO, CHALLENGE }
-private data class GameEntry(val emoji: String, val titleRes: Int, val subtitleRes: Int, val kind: GameKind)
+private data class GameEntry(val emoji: String, val titleRes: Int, val subtitleRes: Int, val kind: GameKind, val soloKey: String? = null)
 
 private val GAMES = listOf(
-    GameEntry("\uD83C\uDF84", R.string.yolka_game_name, R.string.yolka_game_subtitle, GameKind.SOLO),
+    GameEntry("\uD83C\uDF84", R.string.yolka_game_name, R.string.yolka_game_subtitle, GameKind.SOLO, "yolka"),
     GameEntry("\u2B55", R.string.ttt_game_name, R.string.ttt_game_subtitle, GameKind.CHALLENGE),
+    GameEntry("\uD83D\uDC20", R.string.aqua_game_name, R.string.aqua_game_subtitle, GameKind.SOLO, "aquarium"),
 )
 
 /**
  * Список доступних міні-ігор. Натискання на вкладку «Гра» відкриває цей список:
- * «Ялинка» відкривається одразу, а «Хрестики-нолики» спершу просить обрати друга,
- * якого викликати на партію.
+ * «Ялинка» й «Акваріум» відкриваються одразу, а «Хрестики-нолики» спершу просить
+ * обрати друга, якого викликати на партію.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GamesListScreen(bottomInset: Dp, onOpenYolka: () -> Unit, onOpenGame: (String) -> Unit) {
+fun GamesListScreen(bottomInset: Dp, onOpenSolo: (String) -> Unit, onOpenGame: (String) -> Unit) {
     val colors = LocalChatColors.current
     val context = LocalContext.current
     val ttt = (context.applicationContext as ChatUaApp).container.ttt
@@ -90,7 +91,7 @@ fun GamesListScreen(bottomInset: Dp, onOpenYolka: () -> Unit, onOpenGame: (Strin
                         .fillMaxWidth()
                         .clickable {
                             when (game.kind) {
-                                GameKind.SOLO -> onOpenYolka()
+                                GameKind.SOLO -> onOpenSolo(game.soloKey ?: return@clickable)
                                 GameKind.CHALLENGE -> showInvite = true
                             }
                         }

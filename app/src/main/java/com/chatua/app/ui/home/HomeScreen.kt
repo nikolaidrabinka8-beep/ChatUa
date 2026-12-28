@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chatua.app.ui.chatlist.ChatListScreen
 import com.chatua.app.ui.chatlist.ChatListViewModel
 import com.chatua.app.ui.contacts.ContactsScreen
+import com.chatua.app.ui.game.AquariumScreen
 import com.chatua.app.ui.game.GameScreen
 import com.chatua.app.ui.game.GamesListScreen
 import com.chatua.app.ui.profile.ProfileScreen
@@ -32,11 +33,11 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
     val tab = Tab.entries[tabIndex]
     val unread by listVm.totalUnread.collectAsStateWithLifecycle()
     val barInset = 84.dp
-    // Вкладка «Гра» спершу показує список ігор (наразі лише «Ялинка»), і лише вибір
-    // конкретної гри зі списку відкриває саму гру на весь екран.
-    var gameOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(tab) { if (tab != Tab.GAME) gameOpen = false }
-    val inGame = tab == Tab.GAME && gameOpen
+    // Вкладка «Гра» спершу показує список ігор, і лише вибір конкретної соло-гри
+    // зі списку («Ялинка» або «Акваріум») відкриває саму гру на весь екран.
+    var soloGame by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(tab) { if (tab != Tab.GAME) soloGame = null }
+    val inGame = tab == Tab.GAME && soloGame != null
 
     BackHandler(enabled = tab != Tab.CHATS && !inGame) { tabIndex = Tab.CHATS.ordinal }
 
@@ -47,10 +48,10 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
                 Tab.CONTACTS -> ContactsScreen(onOpenChat = onOpenChat, bottomInset = barInset)
                 // У грі плаваюча панель вкладок схована — гра займає весь екран, вихід через
                 // системне «Назад» (GameScreen сам обробляє його через onExit) повертає до списку ігор.
-                Tab.GAME -> if (gameOpen) {
-                    GameScreen(bottomInset = 0.dp, onExit = { gameOpen = false })
-                } else {
-                    GamesListScreen(bottomInset = barInset, onOpenYolka = { gameOpen = true }, onOpenGame = onOpenGame)
+                Tab.GAME -> when (soloGame) {
+                    "yolka" -> GameScreen(bottomInset = 0.dp, onExit = { soloGame = null })
+                    "aquarium" -> AquariumScreen(bottomInset = 0.dp, onExit = { soloGame = null })
+                    else -> GamesListScreen(bottomInset = barInset, onOpenSolo = { soloGame = it }, onOpenGame = onOpenGame)
                 }
                 Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(

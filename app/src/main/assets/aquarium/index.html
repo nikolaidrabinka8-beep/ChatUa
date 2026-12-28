@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Акваріум</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;font-family:-apple-system,Roboto,'Segoe UI',sans-serif}
+  body{background:linear-gradient(180deg,#0b4a7a 0%,#09335c 55%,#062444 100%);color:#eaf4ff}
+  #tank{position:absolute;top:56px;left:0;right:0;bottom:64px;overflow:hidden}
+  #tank::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 30%);pointer-events:none}
+  .bubble{position:absolute;bottom:-20px;width:var(--s);height:var(--s);border-radius:50%;background:rgba(255,255,255,.18);
+    animation:rise var(--d) linear infinite;animation-delay:var(--dl)}
+  @keyframes rise{0%{transform:translateX(0) translateY(0);opacity:.9}100%{transform:translateX(var(--x)) translateY(-120vh);opacity:0}}
+  .decor{position:absolute;bottom:0;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+  .fish{position:absolute;cursor:pointer;will-change:transform;animation:swim var(--d) linear infinite;animation-delay:var(--dl);
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+  @keyframes swim{
+    0%{transform:translateX(-14vw) scaleX(1)}
+    49%{transform:translateX(104vw) scaleX(1)}
+    50%{transform:translateX(104vw) scaleX(-1)}
+    99%{transform:translateX(-14vw) scaleX(-1)}
+    100%{transform:translateX(-14vw) scaleX(1)}
+  }
+  .plustext{position:absolute;font-weight:700;color:#ffe9a0;font-size:15px;pointer-events:none;
+    animation:floatUp 900ms ease-out forwards;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  @keyframes floatUp{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-38px);opacity:0}}
+
+  #topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:center;
+    background:rgba(5,25,46,.55);backdrop-filter:blur(2px);font-weight:600;font-size:16px;z-index:5}
+  #topbar b{color:#ffe9a0;margin:0 4px}
+  #rateLbl{font-size:12px;font-weight:400;color:#a9d4ff;margin-left:8px}
+
+  #bottombar{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;gap:10px;align-items:center;justify-content:center;
+    background:rgba(5,25,46,.55);backdrop-filter:blur(2px);z-index:5}
+  .btn{appearance:none;border:none;border-radius:14px;padding:12px 18px;font-size:14px;font-weight:600;color:#06233f;
+    background:linear-gradient(180deg,#ffe9a0,#ffcf5e);box-shadow:0 2px 0 rgba(0,0,0,.25);}
+  .btn:active{transform:translateY(1px);box-shadow:none}
+  .btn.ghost{background:rgba(255,255,255,.14);color:#eaf4ff}
+
+  #modal{position:absolute;inset:0;background:rgba(3,15,28,.72);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+  #modal.hidden{display:none}
+  #mc{background:#0e3a63;width:100%;max-height:78%;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px 22px}
+  .sheet-title{font-size:17px;font-weight:700;margin:2px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+  .close{background:rgba(255,255,255,.12);border:none;color:#eaf4ff;border-radius:10px;padding:6px 10px;font-size:14px}
+  .tabs{display:flex;gap:8px;margin:0 4px 10px}
+  .tab{flex:1;text-align:center;padding:8px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:600;font-size:13px}
+  .tab.on{background:#ffcf5e;color:#06233f}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .row .ic{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .row .info{flex:1;min-width:0}
+  .row .name{font-size:14px;font-weight:600}
+  .row .sub{font-size:12px;color:#a9d4ff}
+  .buy{background:#4fd187;color:#06331a;border:none;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+  .buy:disabled{background:rgba(255,255,255,.15);color:#88a0b5}
+  .buy.owned{background:rgba(255,255,255,.15);color:#a9d4ff}
+
+  #toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,16px);background:#0e3a63;color:#eaf4ff;
+    padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:all .25s;pointer-events:none;z-index:30;
+    box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div id="topbar">💰 <b id="coinsVal">0</b><span id="rateLbl"></span></div>
+<div id="tank"></div>
+<div id="bottombar">
+  <button class="btn" id="shopBtn">🛒 Магазин</button>
+  <button class="btn ghost" id="friendsBtn">👥 Друзі</button>
+</div>
+<div id="modal" class="hidden"><div id="mc"></div></div>
+<div id="toast"></div>
+
+<script>
+// ===================== CHATUA: ХМАРНЕ ЗБЕРЕЖЕННЯ ВІД АКАУНТА =====================
+window.__cloudCbs = {};
+window.__cloudCbId = 0;
+window.__onCloudGet = function (id, value) {
+  const cb = window.__cloudCbs[id];
+  delete window.__cloudCbs[id];
+  if (cb) cb(value || null);
+};
+function cloudGet(cb) {
+  if (!window.ChatUaBridge) { cb(null); return; }
+  const id = 'c' + (window.__cloudCbId++);
+  window.__cloudCbs[id] = cb;
+  try { ChatUaBridge.cloudGet(id); } catch (e) { cb(null); }
+}
+function cloudSet(value) {
+  try { if (window.ChatUaBridge) ChatUaBridge.cloudSet(value); } catch (e) {}
+}
+// Подарунок монет від друга, який заходив «у гості».
+window.__onGift = function (amount, fromName) {
+  try {
+    if (!(amount > 0)) return;
+    S.coins = (S.coins || 0) + amount;
+    flush();
+    toast('💰 +' + amount + (fromName ? (' від ' + fromName) : ''));
+  } catch (e) {}
+};
+try { if (window.ChatUaBridge) ChatUaBridge.checkGifts(); } catch (e) {}
+
+function haptic(k){try{if(window.ChatUaBridge&&ChatUaBridge.haptic)ChatUaBridge.haptic(k)}catch(e){}}
+const $=id=>document.getElementById(id);
+
+// ===================== DATA: РИБКИ Й ДЕКОР (піксель-арт, вбудований SVG) =====================
+const FISH = {
+  guppy:   {name:'Гупі',          price:10,  rate:0.04, w:72, h:44,
+    svg:'<svg width="72" height="44" viewBox="0 0 18 11" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="0" width="3" height="1" fill="rgb(255,140,30)"/><rect x="6" y="1" width="5" height="1" fill="rgb(255,170,60)"/><rect x="4" y="2" width="9" height="1" fill="rgb(255,170,60)"/><rect x="1" y="3" width="2" height="1" fill="rgb(255,140,30)"/><rect x="3" y="3" width="6" height="4" fill="rgb(255,170,60)"/><rect x="9" y="3" width="2" height="4" fill="rgb(255,230,150)"/><rect x="11" y="3" width="3" height="1" fill="rgb(255,170,60)"/><rect x="0" y="4" width="3" height="1" fill="rgb(255,140,30)"/><rect x="11" y="4" width="1" height="1" fill="rgb(255,170,60)"/><rect x="12" y="4" width="1" height="1" fill="rgb(20,20,30)"/><rect x="13" y="4" width="1" height="1" fill="rgb(255,170,60)"/><rect x="0" y="5" width="1" height="1" fill="rgb(255,140,30)"/><rect x="11" y="5" width="3" height="2" fill="rgb(255,170,60)"/><rect x="1" y="6" width="2" height="1" fill="rgb(255,140,30)"/><rect x="4" y="7" width="9" height="1" fill="rgb(255,170,60)"/><rect x="6" y="8" width="5" height="1" fill="rgb(255,170,60)"/></svg>'},
+  goldfish:{name:'Золота рибка',  price:35,  rate:0.14, w:88, h:56,
+    svg:'<svg width="88" height="56" viewBox="0 0 22 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="1" width="3" height="2" fill="rgb(230,90,40)"/><rect x="6" y="3" width="9" height="1" fill="rgb(255,120,60)"/><rect x="4" y="4" width="13" height="1" fill="rgb(255,120,60)"/><rect x="1" y="5" width="2" height="1" fill="rgb(230,90,40)"/><rect x="3" y="5" width="8" height="4" fill="rgb(255,120,60)"/><rect x="11" y="5" width="2" height="4" fill="rgb(255,200,130)"/><rect x="13" y="5" width="5" height="1" fill="rgb(255,120,60)"/><rect x="0" y="6" width="3" height="1" fill="rgb(230,90,40)"/><rect x="13" y="6" width="3" height="1" fill="rgb(255,120,60)"/><rect x="16" y="6" width="1" height="1" fill="rgb(20,20,30)"/><rect x="17" y="6" width="1" height="1" fill="rgb(255,120,60)"/><rect x="0" y="7" width="1" height="1" fill="rgb(230,90,40)"/><rect x="13" y="7" width="5" height="2" fill="rgb(255,120,60)"/><rect x="1" y="8" width="2" height="1" fill="rgb(230,90,40)"/><rect x="4" y="9" width="13" height="1" fill="rgb(255,120,60)"/><rect x="6" y="10" width="9" height="1" fill="rgb(255,120,60)"/></svg>'},
+  clown:   {name:'Риба-клоун',    price:70,  rate:0.28, w:88, h:56,
+    svg:'<svg width="88" height="56" viewBox="0 0 22 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="1" width="3" height="2" fill="rgb(255,255,255)"/><rect x="6" y="3" width="9" height="1" fill="rgb(255,120,40)"/><rect x="4" y="4" width="13" height="1" fill="rgb(255,120,40)"/><rect x="1" y="5" width="2" height="1" fill="rgb(255,255,255)"/><rect x="3" y="5" width="8" height="4" fill="rgb(255,120,40)"/><rect x="11" y="5" width="2" height="4" fill="rgb(40,30,20)"/><rect x="13" y="5" width="5" height="1" fill="rgb(255,120,40)"/><rect x="0" y="6" width="3" height="1" fill="rgb(255,255,255)"/><rect x="13" y="6" width="3" height="1" fill="rgb(255,120,40)"/><rect x="16" y="6" width="1" height="1" fill="rgb(20,20,30)"/><rect x="17" y="6" width="1" height="1" fill="rgb(255,120,40)"/><rect x="0" y="7" width="1" height="1" fill="rgb(255,255,255)"/><rect x="13" y="7" width="5" height="2" fill="rgb(255,120,40)"/><rect x="1" y="8" width="2" height="1" fill="rgb(255,255,255)"/><rect x="4" y="9" width="13" height="1" fill="rgb(255,120,40)"/><rect x="6" y="10" width="9" height="1" fill="rgb(255,120,40)"/></svg>'},
+  angel:   {name:'Скалярія',      price:150, rate:0.55, w:88, h:72,
+    svg:'<svg width="88" height="72" viewBox="0 0 22 18" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="3" width="3" height="2" fill="rgb(80,120,230)"/><rect x="6" y="5" width="9" height="1" fill="rgb(120,170,255)"/><rect x="4" y="6" width="13" height="1" fill="rgb(120,170,255)"/><rect x="1" y="7" width="2" height="1" fill="rgb(80,120,230)"/><rect x="3" y="7" width="8" height="4" fill="rgb(120,170,255)"/><rect x="11" y="7" width="2" height="4" fill="rgb(230,245,255)"/><rect x="13" y="7" width="5" height="1" fill="rgb(120,170,255)"/><rect x="0" y="8" width="3" height="1" fill="rgb(80,120,230)"/><rect x="13" y="8" width="3" height="1" fill="rgb(120,170,255)"/><rect x="16" y="8" width="1" height="1" fill="rgb(20,20,30)"/><rect x="17" y="8" width="1" height="1" fill="rgb(120,170,255)"/><rect x="0" y="9" width="1" height="1" fill="rgb(80,120,230)"/><rect x="13" y="9" width="5" height="2" fill="rgb(120,170,255)"/><rect x="1" y="10" width="2" height="1" fill="rgb(80,120,230)"/><rect x="4" y="11" width="13" height="1" fill="rgb(120,170,255)"/><rect x="6" y="12" width="9" height="1" fill="rgb(120,170,255)"/></svg>'},
+  puffer:  {name:'Риба-їжак',     price:300, rate:1.1,  w:80, h:64,
+    svg:'<svg width="80" height="64" viewBox="0 0 20 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="2" width="3" height="2" fill="rgb(210,170,60)"/><rect x="6" y="4" width="7" height="1" fill="rgb(255,215,90)"/><rect x="4" y="5" width="11" height="1" fill="rgb(255,215,90)"/><rect x="1" y="6" width="2" height="1" fill="rgb(210,170,60)"/><rect x="3" y="6" width="7" height="4" fill="rgb(255,215,90)"/><rect x="10" y="6" width="2" height="4" fill="rgb(100,60,30)"/><rect x="12" y="6" width="4" height="1" fill="rgb(255,215,90)"/><rect x="0" y="7" width="3" height="1" fill="rgb(210,170,60)"/><rect x="12" y="7" width="2" height="1" fill="rgb(255,215,90)"/><rect x="14" y="7" width="1" height="1" fill="rgb(20,20,30)"/><rect x="15" y="7" width="1" height="1" fill="rgb(255,215,90)"/><rect x="0" y="8" width="1" height="1" fill="rgb(210,170,60)"/><rect x="12" y="8" width="4" height="2" fill="rgb(255,215,90)"/><rect x="1" y="9" width="2" height="1" fill="rgb(210,170,60)"/><rect x="4" y="10" width="11" height="1" fill="rgb(255,215,90)"/><rect x="6" y="11" width="7" height="1" fill="rgb(255,215,90)"/></svg>'},
+};
+const DECOR = {
+  plant:  {name:'Водорість',        price:25,  bonus:0.05, w:40, h:80,
+    svg:'<svg width="40" height="80" viewBox="0 0 10 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="0" width="2" height="20" fill="rgb(40,160,90)"/><rect x="4" y="3" width="2" height="17" fill="rgb(60,190,110)"/><rect x="7" y="6" width="2" height="14" fill="rgb(40,160,90)"/></svg>'},
+  rock:   {name:'Камінь',           price:40,  bonus:0.05, w:64, h:32,
+    svg:'<svg width="64" height="32" viewBox="0 0 16 8" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="2" width="6" height="2" fill="rgb(140,140,150)"/><rect x="2" y="3" width="1" height="1" fill="rgb(110,110,120)"/><rect x="9" y="3" width="5" height="1" fill="rgb(110,110,120)"/><rect x="2" y="4" width="12" height="1" fill="rgb(110,110,120)"/><rect x="0" y="5" width="16" height="3" fill="rgb(110,110,120)"/></svg>'},
+  castle: {name:'Замок',            price:120, bonus:0.15, w:80, h:88,
+    svg:'<svg width="80" height="88" viewBox="0 0 20 22" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="3" height="5" fill="rgb(200,170,140)"/><rect x="6" y="4" width="3" height="5" fill="rgb(200,170,140)"/><rect x="10" y="4" width="3" height="5" fill="rgb(200,170,140)"/><rect x="14" y="4" width="6" height="5" fill="rgb(200,170,140)"/><rect x="5" y="8" width="1" height="1" fill="rgb(150,120,95)"/><rect x="9" y="8" width="1" height="1" fill="rgb(150,120,95)"/><rect x="13" y="8" width="1" height="1" fill="rgb(150,120,95)"/><rect x="2" y="9" width="16" height="1" fill="rgb(150,120,95)"/><rect x="2" y="10" width="16" height="4" fill="rgb(200,170,140)"/><rect x="2" y="14" width="6" height="8" fill="rgb(200,170,140)"/><rect x="8" y="14" width="4" height="8" fill="rgb(20,20,30)"/><rect x="12" y="14" width="6" height="8" fill="rgb(200,170,140)"/></svg>'},
+  chest:  {name:'Скриня зі скарбом',price:150, bonus:0.2,  w:56, h:40,
+    svg:'<svg width="56" height="40" viewBox="0 0 14 10" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="12" height="2" fill="rgb(90,55,25)"/><rect x="1" y="3" width="5" height="2" fill="rgb(90,55,25)"/><rect x="6" y="3" width="2" height="2" fill="rgb(230,190,60)"/><rect x="8" y="3" width="5" height="2" fill="rgb(90,55,25)"/><rect x="0" y="5" width="14" height="1" fill="rgb(230,190,60)"/><rect x="1" y="6" width="12" height="4" fill="rgb(140,90,45)"/></svg>'},
+};
+const MAX_FISH = 14;
+const DECOR_ORDER = ['plant','rock','castle','chest'];
+const FISH_ORDER = ['guppy','goldfish','clown','angel','puffer'];
+
+// ===================== STATE =====================
+const KEY='aquarium_v1';
+const DEF=()=>({coins:30,fish:[{id:'f0',k:'guppy'},{id:'f1',k:'guppy'}],decor:{},nextId:2,updated:0});
+let S=DEF();
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(DEF(),JSON.parse(r))}catch(e){}
+function save(){const j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}cloudSet(j)}
+function loadCloud(){cloudGet(val=>{if(!val)return;try{const c=JSON.parse(val);if((c.updated||0)>(S.updated||0)){S=Object.assign(DEF(),c);renderTank();updateTopbar()}}catch(e){}})}
+
+function totalRate(){
+  let base=0; S.fish.forEach(f=>{const d=FISH[f.k]; if(d) base+=d.rate});
+  let bonus=1; DECOR_ORDER.forEach(k=>{if(S.decor[k]) bonus+=DECOR[k].bonus});
+  return base*bonus;
+}
+function elapsedSec(){return Math.max(0, Math.min((Date.now()-(S.updated||Date.now()))/1000, 6*3600))}
+function displayCoins(){return S.coins + totalRate()*elapsedSec()}
+function flush(){S.coins=Math.floor(displayCoins());S.updated=Date.now();save()}
+
+// ===================== UI HELPERS =====================
+let toastT;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1800)}
+function modal(h){$('mc').innerHTML=h;$('modal').classList.remove('hidden')}
+function closeModal(){$('modal').classList.add('hidden')}
+function fmt(n){return Math.floor(n).toLocaleString('uk-UA')}
+
+function updateTopbar(){
+  $('coinsVal').textContent=fmt(displayCoins());
+  $('rateLbl').textContent='+'+totalRate().toFixed(2)+'/с';
+}
+
+// ===================== АКВАРІУМ: РЕНДЕР =====================
+function renderBubbles(){
+  const tank=$('tank');
+  for(let i=0;i<10;i++){
+    const b=document.createElement('div');
+    b.className='bubble';
+    const s=4+Math.random()*7;
+    b.style.setProperty('--s',s+'px');
+    b.style.setProperty('--d',(6+Math.random()*6)+'s');
+    b.style.setProperty('--dl',(-Math.random()*10)+'s');
+    b.style.setProperty('--x',(Math.random()*30-15)+'px');
+    b.style.left=(5+Math.random()*90)+'%';
+    tank.appendChild(b);
+  }
+}
+function renderDecor(){
+  document.querySelectorAll('.decor').forEach(e=>e.remove());
+  const tank=$('tank');
+  const owned=DECOR_ORDER.filter(k=>S.decor[k]);
+  const n=owned.length; if(!n) return;
+  owned.forEach((k,i)=>{
+    const d=DECOR[k];
+    const el=document.createElement('div');
+    el.className='decor';
+    el.style.left=((i+0.5)/n*100-6)+'%';
+    el.style.width=d.w+'px'; el.style.height=d.h+'px';
+    el.innerHTML=d.svg;
+    tank.appendChild(el);
+  });
+}
+function renderFish(){
+  document.querySelectorAll('.fish').forEach(e=>e.remove());
+  const tank=$('tank');
+  S.fish.forEach(f=>{
+    const d=FISH[f.k]; if(!d) return;
+    const el=document.createElement('div');
+    el.className='fish';
+    el.style.top=(8+Math.random()*62)+'%';
+    el.style.width=d.w+'px'; el.style.height=d.h+'px';
+    el.style.setProperty('--d',(10+Math.random()*10)+'s');
+    el.style.setProperty('--dl',(-Math.random()*18)+'s');
+    el.innerHTML=d.svg;
+    el.addEventListener('click',ev=>feed(f.id,ev));
+    tank.appendChild(el);
+  });
+}
+function renderTank(){renderDecor();renderFish()}
+
+const lastFed={};
+function feed(id,ev){
+  const now=Date.now();
+  if(now-(lastFed[id]||0) < 4000) return;
+  lastFed[id]=now;
+  const f=S.fish.find(x=>x.id===id); if(!f) return;
+  const d=FISH[f.k];
+  const bonus=Math.max(1, Math.round(d.rate*10));
+  S.coins=Math.floor(displayCoins())+bonus; S.updated=now; save();
+  haptic('success');
+  updateTopbar();
+  const t=document.createElement('div');
+  t.className='plustext'; t.textContent='+'+bonus;
+  t.style.left=(ev.target.closest('.fish')?.getBoundingClientRect().left||0)+'px';
+  t.style.top=(ev.target.closest('.fish')?.getBoundingClientRect().top||0)+'px';
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),950);
+}
+
+// ===================== МАГАЗИН =====================
+let shopTab='fish';
+function renderShop(){
+  let h='<div class="sheet-title"><span>Магазин</span><button class="close" onclick="closeModal()">✕</button></div>';
+  h+='<div class="tabs"><div class="tab '+(shopTab==='fish'?'on':'')+'" onclick="shopTab=\'fish\';renderShop()">🐟 Рибки</div>'+
+     '<div class="tab '+(shopTab==='decor'?'on':'')+'" onclick="shopTab=\'decor\';renderShop()">🏺 Декор</div></div>';
+  const coins=displayCoins();
+  if(shopTab==='fish'){
+    FISH_ORDER.forEach(k=>{
+      const d=FISH[k];
+      const atMax=S.fish.length>=MAX_FISH;
+      const can=coins>=d.price && !atMax;
+      h+='<div class="row"><div class="ic">'+d.svg.replace(/width="\d+" height="\d+"/,'width="34" height="34"')+'</div>'+
+         '<div class="info"><div class="name">'+d.name+'</div><div class="sub">+'+d.rate.toFixed(2)+' монет/с</div></div>'+
+         '<button class="buy" '+(can?'':'disabled')+' onclick="buyFish(\''+k+'\')">'+d.price+' 💰</button></div>';
+    });
+    if(S.fish.length>=MAX_FISH) h+='<div class="sub" style="padding:8px 6px">Акваріум заповнений (максимум '+MAX_FISH+')</div>';
+  } else {
+    DECOR_ORDER.forEach(k=>{
+      const d=DECOR[k];
+      const owned=!!S.decor[k];
+      const can=coins>=d.price && !owned;
+      h+='<div class="row"><div class="ic">'+d.svg.replace(/width="\d+" height="\d+"/,'width="34" height="34"')+'</div>'+
+         '<div class="info"><div class="name">'+d.name+'</div><div class="sub">+'+Math.round(d.bonus*100)+'% до доходу</div></div>'+
+         '<button class="buy '+(owned?'owned':'')+'" '+(owned||!can?'disabled':'')+' onclick="buyDecor(\''+k+'\')">'+(owned?'Є':d.price+' 💰')+'</button></div>';
+    });
+  }
+  modal(h);
+}
+function buyFish(k){
+  const d=FISH[k]; if(!d) return;
+  if(S.fish.length>=MAX_FISH){toast('Акваріум заповнений');return}
+  const coins=displayCoins();
+  if(coins<d.price){toast('Недостатньо монет');return}
+  S.coins=Math.floor(coins)-d.price; S.updated=Date.now();
+  S.fish.push({id:'f'+(S.nextId++),k});
+  save(); haptic('success'); renderShop(); renderTank(); updateTopbar();
+}
+function buyDecor(k){
+  const d=DECOR[k]; if(!d) return;
+  if(S.decor[k]){return}
+  const coins=displayCoins();
+  if(coins<d.price){toast('Недостатньо монет');return}
+  S.coins=Math.floor(coins)-d.price; S.updated=Date.now();
+  S.decor[k]=true;
+  save(); haptic('success'); renderShop(); renderTank(); updateTopbar();
+}
+
+// ===================== СТАРТ =====================
+renderBubbles();
+renderTank();
+(function init(){
+  const gain=Math.floor(totalRate()*elapsedSec());
+  if(gain>0) S.coins+=gain;
+  S.updated=Date.now();
+  save();
+  updateTopbar();
+  if(gain>1) toast('💰 +'+gain+' поки вас не було');
+  loadCloud();
+})();
+
+setInterval(updateTopbar,1000);
+setInterval(flush,15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden) flush()});
+window.addEventListener('pagehide',flush);
+
+$('shopBtn').onclick=()=>{shopTab='fish';renderShop()};
+$('friendsBtn').onclick=()=>{if(window.ChatUaBridge)ChatUaBridge.openFriends()};
+
+window.__back=()=>{
+  if(!$('modal').classList.contains('hidden')){closeModal();return true}
+  return false;
+};
+</script>
+</body>
+</html>
