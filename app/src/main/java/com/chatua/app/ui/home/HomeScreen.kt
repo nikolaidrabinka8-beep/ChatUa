@@ -23,10 +23,11 @@ import com.chatua.app.ui.contacts.ContactsScreen
 import com.chatua.app.ui.game.AquariumScreen
 import com.chatua.app.ui.game.GameScreen
 import com.chatua.app.ui.game.GamesListScreen
+import com.chatua.app.ui.music.MusicScreen
 import com.chatua.app.ui.profile.ProfileScreen
 import com.chatua.app.ui.settings.SettingsScreen
 
-/** Главный экран с пятью вкладками и плавающей панелью снизу. */
+/** Главный экран с вкладками и плавающей панелью снизу. */
 @Composable
 fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -> Unit, onBlocked: () -> Unit, onHelp: () -> Unit = {}, onAdmin: () -> Unit = {}, onOpenGame: (String) -> Unit = {}, listVm: ChatListViewModel = viewModel()) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.CHATS.ordinal) }
@@ -53,6 +54,7 @@ fun HomeScreen(onOpenChat: (Long) -> Unit, onCreate: (Int) -> Unit, onJoin: () -
                     "aquarium" -> AquariumScreen(bottomInset = 0.dp, onExit = { soloGame = null })
                     else -> GamesListScreen(bottomInset = barInset, onOpenSolo = { soloGame = it }, onOpenGame = onOpenGame)
                 }
+                Tab.MUSIC -> MusicScreen(bottomInset = barInset)
                 Tab.SETTINGS -> SettingsScreen(bottomInset = barInset, onOpenBlocked = onBlocked, onOpenHelp = onHelp, onOpenAdmin = onAdmin)
                 Tab.PROFILE -> ProfileScreen(
                     bottomInset = barInset,

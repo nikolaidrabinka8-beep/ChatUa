@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -41,6 +42,7 @@ enum class Tab(@StringRes val labelRes: Int, val icon: ImageVector) {
     CHATS(R.string.tab_chats, Icons.Filled.ChatBubble),
     CONTACTS(R.string.tab_contacts, Icons.Filled.People),
     GAME(R.string.tab_game, Icons.Filled.SportsEsports),
+    MUSIC(R.string.tab_music, Icons.Filled.MusicNote),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
     PROFILE(R.string.tab_profile, Icons.Filled.Person),
 }

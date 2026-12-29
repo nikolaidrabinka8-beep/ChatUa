@@ -67,6 +67,11 @@
     <string name="tab_chats">Чати</string>
     <string name="tab_contacts">Контакти</string>
     <string name="tab_game">Гра</string>
+    <string name="tab_music">Музика</string>
+    <string name="music_search_hint">Пошук пісень і виконавців</string>
+    <string name="music_favorites_title">Улюблене</string>
+    <string name="music_favorites_empty">Поки немає улюблених треків. Знайдіть пісню й натисніть ♡</string>
+    <string name="music_no_results">Нічого не знайдено</string>
     <string name="yolka_friends_title">Друзі, що грають</string>
     <string name="yolka_friends_empty">Поки ніхто з контактів не грав у «Ялинку»</string>
     <string name="yolka_friend_stats">Рівень %1$d · монет %2$d · перемог %3$d</string>

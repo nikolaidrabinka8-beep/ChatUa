@@ -67,6 +67,11 @@
     <string name="tab_chats">Chats</string>
     <string name="tab_contacts">Contacts</string>
     <string name="tab_game">Game</string>
+    <string name="tab_music">Music</string>
+    <string name="music_search_hint">Search songs and artists</string>
+    <string name="music_favorites_title">Favorites</string>
+    <string name="music_favorites_empty">No favorite tracks yet. Find a song and tap ♡</string>
+    <string name="music_no_results">No results</string>
     <string name="yolka_friends_title">Friends who play</string>
     <string name="yolka_friends_empty">None of your contacts have played the Christmas tree game yet</string>
     <string name="yolka_friend_stats">Level %1$d · %2$d coins · %3$d wins</string>

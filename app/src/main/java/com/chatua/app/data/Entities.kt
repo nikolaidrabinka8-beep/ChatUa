@@ -5,6 +5,17 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Улюблений трек на вкладці «Музика» (зберігається локально, на пристрої). */
+@Entity(tableName = "music_favorites")
+data class MusicFavoriteEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val previewUrl: String,
+    val addedAt: Long,
+)
+
 /** Тип чата. */
 object ChatKind {
     const val CONTACT = 0   // обычный собеседник (в демо-режиме отвечает бот)
