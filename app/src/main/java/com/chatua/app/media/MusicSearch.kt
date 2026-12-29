@@ -18,6 +18,9 @@ data class Track(
     val previewUrl: String,
 )
 
+/** Літери, що трапляються лише в українській кирилиці (і, ї, є, ґ) — ознака україномовного треку. */
+private val UA_LETTERS = Regex("[іІїЇєЄґҐ]")
+
 /** Пошук музики через публічний iTunes Search API — без ключів і реєстрації. */
 object MusicSearch {
     private val thumbs = HashMap<String, Bitmap>()
@@ -26,8 +29,10 @@ object MusicSearch {
         runCatching {
             val q = query.trim()
             if (q.isEmpty()) return@runCatching emptyList()
+            // country=UA — каталог/видача налаштовані на український «вітринний» регіон,
+            // а далі ще підіймаємо вище треки з україномовними словами в назві чи виконавці.
             val url = "https://itunes.apple.com/search?" +
-                "term=${URLEncoder.encode(q, "UTF-8")}&media=music&entity=song&limit=30"
+                "term=${URLEncoder.encode(q, "UTF-8")}&media=music&entity=song&limit=30&country=UA"
             val json = JSONObject(readText(url))
             val arr = json.getJSONArray("results")
             buildList {
@@ -45,9 +50,11 @@ object MusicSearch {
                         ),
                     )
                 }
-            }.distinctBy { it.id }
+            }.distinctBy { it.id }.sortedByDescending { isUkrainian(it) }
         }.getOrDefault(emptyList())
     }
+
+    private fun isUkrainian(t: Track) = UA_LETTERS.containsMatchIn(t.title) || UA_LETTERS.containsMatchIn(t.artist)
 
     suspend fun thumbnail(url: String): Bitmap? {
         if (url.isBlank()) return null
