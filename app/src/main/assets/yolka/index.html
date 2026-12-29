@@ -36,7 +36,7 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .row3{gap:6px}.row3 .btn{font-size:12px;padding:2px 2px;letter-spacing:-.2px}
 .grid3{grid-template-columns:repeat(3,1fr)}
 .actions{display:flex;flex-direction:column;gap:2px}
-.title{text-align:center;line-height:1.05}
+.title{text-align:center;line-height:1.05;position:relative;z-index:10}
 .title h1{margin:0;font-size:38px;font-weight:900;letter-spacing:1px;color:#fff;-webkit-text-stroke:1.5px #8e1b1b;text-shadow:0 3px 0 #c62828,0 6px 0 #8e1b1b,0 12px 18px #0008}
 .title h1 img{height:1em;width:1em;vertical-align:-.12em}
 #stageName{margin-top:8px;display:inline-block;background:#0a1f4588;border:1px solid #ffffff40;padding:2px 12px;border-radius:12px;font-size:14px;font-weight:700}
@@ -46,10 +46,10 @@ img.em{height:1.15em;width:1.15em;vertical-align:-.22em;pointer-events:none;-web
 .sceneDeco{position:absolute;inset:0;pointer-events:none}
 .deco{position:absolute;display:block;filter:drop-shadow(0 2px 2px #0008)}
 .deco svg{display:block;width:100%;height:auto;image-rendering:pixelated}
-.deco-santa{left:-10%;bottom:3%;width:33%;z-index:2;animation:decoBob 3.2s ease-in-out infinite}
-.deco-maiden{right:-10%;bottom:3%;width:29%;z-index:2;animation:decoBob 3.6s ease-in-out infinite .4s}
-.deco-deer{left:33%;bottom:0%;width:19%;z-index:3;animation:decoBob 2.4s ease-in-out infinite .2s}
-.deco-lamp{left:-13%;bottom:30%;width:8%;animation:lampGlow 2.6s ease-in-out infinite}
+.deco-santa{left:-10%;bottom:3%;width:min(33%,34vh);z-index:2;animation:decoBob 3.2s ease-in-out infinite}
+.deco-maiden{right:-10%;bottom:3%;width:min(29%,30vh);z-index:2;animation:decoBob 3.6s ease-in-out infinite .4s}
+.deco-deer{left:33%;bottom:0%;width:min(19%,20vh);z-index:3;animation:decoBob 2.4s ease-in-out infinite .2s}
+.deco-lamp{left:-13%;bottom:30%;width:min(8%,9vh);animation:lampGlow 2.6s ease-in-out infinite}
 @keyframes decoBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4%)}}
 @keyframes lampGlow{0%,100%{filter:drop-shadow(0 2px 2px #0008) drop-shadow(0 0 2px #ffd25e88)}50%{filter:drop-shadow(0 2px 2px #0008) drop-shadow(0 0 9px #ffd25ee0)}}
 #treeWrap:not(.pop){animation:treeSway 5s ease-in-out infinite}
