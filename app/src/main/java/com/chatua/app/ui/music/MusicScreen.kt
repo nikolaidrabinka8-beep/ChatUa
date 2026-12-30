@@ -3,6 +3,8 @@ package com.chatua.app.ui.music
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
@@ -31,19 +35,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +59,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,12 +69,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chatua.app.ChatUaApp
 import com.chatua.app.R
 import com.chatua.app.data.MusicFavoriteEntity
+import com.chatua.app.data.MusicPlaylistEntity
+import com.chatua.app.data.recordPlay
 import com.chatua.app.media.MusicPlayer
 import com.chatua.app.media.MusicSearch
 import com.chatua.app.media.Track
 import com.chatua.app.ui.theme.LocalChatColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Канонні жанри/підбірки: натискання просто підставляє готовий пошуковий запит. */
+private val GENRES = listOf(
+    "Українська хвиля" to "українська музика",
+    "Поп" to "поп хіти",
+    "Рок" to "рок",
+    "Реп" to "український реп",
+    "Інді" to "інді україна",
+    "Патріотичні" to "патріотичні пісні",
+    "Клубна" to "клубна музика",
+)
+
+private enum class Section { FAVORITES, COLLECTIONS, PLAYLISTS, HISTORY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,8 +102,14 @@ fun MusicScreen(bottomInset: Dp) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    var section by remember { mutableIntStateOf(Section.FAVORITES.ordinal) }
+    var detailTrack by remember { mutableStateOf<Track?>(null) }
+    var openPlaylist by remember { mutableStateOf<MusicPlaylistEntity?>(null) }
+
     val favorites by musicDao.observeFavorites().collectAsStateWithLifecycle(initialValue = emptyList())
     val favoriteIds = favorites.map { it.id }.toSet()
+    val playlists by musicDao.observePlaylists().collectAsStateWithLifecycle(initialValue = emptyList())
+    val history by musicDao.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -128,65 +158,156 @@ fun MusicScreen(bottomInset: Dp) {
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = bottomInset + 16.dp),
-        ) {
-            item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    placeholder = { Text(stringResource(R.string.music_search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                )
-            }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                placeholder = { Text(stringResource(R.string.music_search_hint)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
 
             if (query.isBlank()) {
-                item {
-                    Text(
-                        stringResource(R.string.music_favorites_title),
-                        color = colors.accentText,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-                    )
+                TabRow(selectedTabIndex = section) {
+                    Tab(section == Section.FAVORITES.ordinal, { section = Section.FAVORITES.ordinal }, text = { Text(stringResource(R.string.music_tab_favorites)) })
+                    Tab(section == Section.COLLECTIONS.ordinal, { section = Section.COLLECTIONS.ordinal }, text = { Text(stringResource(R.string.music_tab_collections)) })
+                    Tab(section == Section.PLAYLISTS.ordinal, { section = Section.PLAYLISTS.ordinal }, text = { Text(stringResource(R.string.music_tab_playlists)) })
+                    Tab(section == Section.HISTORY.ordinal, { section = Section.HISTORY.ordinal }, text = { Text(stringResource(R.string.music_tab_history)) })
                 }
-                if (favorites.isEmpty()) {
-                    item {
-                        EmptyHint(stringResource(R.string.music_favorites_empty))
+                when (Section.entries[section]) {
+                    Section.FAVORITES -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                        if (favorites.isEmpty()) {
+                            item { EmptyHint(stringResource(R.string.music_favorites_empty)) }
+                        } else {
+                            items(favorites, key = { "f" + it.id }) { f ->
+                                val t = Track(f.id, f.title, f.artist, f.artworkUrl, f.previewUrl)
+                                TrackRow(track = t, isFavorite = true, onToggleFavorite = { toggleFavorite(t) }, onOpenDetail = { detailTrack = t })
+                            }
+                        }
                     }
-                } else {
-                    items(favorites, key = { "f" + it.id }) { f ->
-                        TrackRow(
-                            track = Track(f.id, f.title, f.artist, f.artworkUrl, f.previewUrl),
-                            isFavorite = true,
-                            onToggleFavorite = { toggleFavorite(Track(f.id, f.title, f.artist, f.artworkUrl, f.previewUrl)) },
-                        )
+                    Section.COLLECTIONS -> Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        Text(stringResource(R.string.music_tab_collections), color = colors.accentText, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            GENRES.forEach { (label, term) ->
+                                SuggestionChip(onClick = { query = term }, label = { Text(label) }, modifier = Modifier.padding(end = 8.dp))
+                            }
+                        }
+                    }
+                    Section.PLAYLISTS -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                        item {
+                            NewPlaylistRow(onCreate = { name ->
+                                scope.launch { musicDao.createPlaylist(MusicPlaylistEntity(name = name, createdAt = System.currentTimeMillis())) }
+                            })
+                        }
+                        if (playlists.isEmpty()) {
+                            item { EmptyHint(stringResource(R.string.music_playlists_empty)) }
+                        } else {
+                            items(playlists, key = { it.id }) { p ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { openPlaylist = p }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.meta)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(p.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                    Section.HISTORY -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                        if (history.isNotEmpty()) {
+                            item {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { scope.launch { musicDao.clearHistory() } }) {
+                                        Text(stringResource(R.string.music_clear_history))
+                                    }
+                                }
+                            }
+                        }
+                        if (history.isEmpty()) {
+                            item { EmptyHint(stringResource(R.string.music_history_empty)) }
+                        } else {
+                            items(history, key = { "h" + it.id }) { h ->
+                                val t = Track(h.id, h.title, h.artist, h.artworkUrl, h.previewUrl)
+                                TrackRow(
+                                    track = t,
+                                    isFavorite = favoriteIds.contains(t.id),
+                                    onToggleFavorite = { toggleFavorite(t) },
+                                    onOpenDetail = { detailTrack = t },
+                                )
+                            }
+                        }
                     }
                 }
             } else {
-                if (searching) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                    if (searching) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
                         }
-                    }
-                } else if (results.isEmpty()) {
-                    item { EmptyHint(stringResource(R.string.music_no_results)) }
-                } else {
-                    items(results, key = { "r" + it.id }) { t ->
-                        TrackRow(
-                            track = t,
-                            isFavorite = favoriteIds.contains(t.id),
-                            onToggleFavorite = { toggleFavorite(t) },
-                        )
+                    } else if (results.isEmpty()) {
+                        item { EmptyHint(stringResource(R.string.music_no_results)) }
+                    } else {
+                        items(results, key = { "r" + it.id }) { t ->
+                            TrackRow(
+                                track = t,
+                                isFavorite = favoriteIds.contains(t.id),
+                                onToggleFavorite = { toggleFavorite(t) },
+                                onOpenDetail = { detailTrack = t },
+                            )
+                        }
                     }
                 }
             }
         }
     }
+
+    detailTrack?.let { t -> TrackDetailSheet(track = t, onDismiss = { detailTrack = null }) }
+    openPlaylist?.let { p -> PlaylistContentsSheet(playlist = p, onDismiss = { openPlaylist = null }, onOpenTrack = { detailTrack = it }) }
+}
+
+@Composable
+private fun NewPlaylistRow(onCreate: (String) -> Unit) {
+    val colors = LocalChatColors.current
+    var showDialog by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { showDialog = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.accentText)
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(R.string.music_new_playlist), color = colors.accentText, fontWeight = FontWeight.Medium)
+    }
+    if (showDialog) {
+        NewPlaylistDialog(onDismiss = { showDialog = false }, onCreate = { onCreate(it); showDialog = false })
+    }
+}
+
+@Composable
+private fun NewPlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.music_new_playlist)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(60) },
+                placeholder = { Text(stringResource(R.string.music_playlist_name_hint)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim()) }) { Text(stringResource(R.string.music_create)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -200,7 +321,7 @@ private fun EmptyHint(text: String) {
 }
 
 @Composable
-private fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
+fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> Unit, onOpenDetail: () -> Unit = {}) {
     val colors = LocalChatColors.current
     val playingId by MusicPlayer.playingId.collectAsStateWithLifecycle()
     val buffering by MusicPlayer.buffering.collectAsStateWithLifecycle()
@@ -208,10 +329,13 @@ private fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> 
     val dur by MusicPlayer.durationMs.collectAsStateWithLifecycle()
     val isPlaying = playingId == track.id
     val isLoading = isPlaying && buffering
+    val context = LocalContext.current
+    val musicDao = (context.applicationContext as ChatUaApp).container.musicDao
+    val scope = rememberCoroutineScope()
 
     val bmp by produceState<Bitmap?>(null, track.artworkUrl) { value = MusicSearch.thumbnail(track.artworkUrl) }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().clickable { onOpenDetail() }.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(colors.badge),
@@ -236,7 +360,11 @@ private fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> 
                     tint = if (isFavorite) colors.accentText else colors.meta,
                 )
             }
-            IconButton(onClick = { MusicPlayer.toggle(track.id, track.previewUrl) }) {
+            IconButton(onClick = {
+                val starting = !isPlaying
+                MusicPlayer.toggle(track.id, track.previewUrl)
+                if (starting) scope.launch { musicDao.recordPlay(track) }
+            }) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {

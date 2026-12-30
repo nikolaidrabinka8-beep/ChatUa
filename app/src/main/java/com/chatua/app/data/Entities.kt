@@ -16,6 +16,38 @@ data class MusicFavoriteEntity(
     val addedAt: Long,
 )
 
+/** Плейлист, який користувач сам створив на вкладці «Музика». */
+@Entity(tableName = "music_playlists")
+data class MusicPlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+)
+
+/** Трек у плейлисті (дані треку продубльовані тут же, без зовнішніх ключів — простіше й надійніше). */
+@Entity(tableName = "music_playlist_tracks", indices = [Index(value = ["playlistId"])])
+data class MusicPlaylistTrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val playlistId: Long,
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val previewUrl: String,
+    val addedAt: Long,
+)
+
+/** Останні прослухані треки (найновіший — завжди зверху, кожен трек лише один раз). */
+@Entity(tableName = "music_history")
+data class MusicHistoryEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val previewUrl: String,
+    val playedAt: Long,
+)
+
 /** Тип чата. */
 object ChatKind {
     const val CONTACT = 0   // обычный собеседник (в демо-режиме отвечает бот)
@@ -49,6 +81,8 @@ object MediaType {
     const val CALL = 13
     /** Запрошення у гру «Хрестики-нолики»: payload (fileName) = id документа гри в колекції ttt. */
     const val GAME_TTT = 14
+    /** Поділений трек із вкладки «Музика»: payload (fileName) = JSON {id,title,artist,artworkUrl,previewUrl}. */
+    const val MUSIC = 15
 }
 
 @Entity(tableName = "chats", indices = [Index(value = ["remoteId"], unique = true)])

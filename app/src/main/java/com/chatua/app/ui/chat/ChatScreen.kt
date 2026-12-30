@@ -264,6 +264,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     var fragmentTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var replyFragment by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var translateText by remember { mutableStateOf<String?>(null) }
+    var detailTrack by remember { mutableStateOf<com.chatua.app.media.Track?>(null) }
     var notifDialog by remember { mutableStateOf(false) }
     val prefsStore = (context.applicationContext as com.chatua.app.ChatUaApp).container.chatPrefs
     val wallpapers by prefsStore.wallpapers.collectAsStateWithLifecycle()
@@ -289,6 +290,9 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
     }
     translateText?.let { t ->
         com.chatua.app.ui.chat.TranslateDialog(t, appLang.ifBlank { "uk" }.take(2), onDismiss = { translateText = null })
+    }
+    detailTrack?.let { t ->
+        com.chatua.app.ui.music.TrackDetailSheet(track = t, onDismiss = { detailTrack = null })
     }
     if (notifDialog) {
         val cid = chat?.id ?: 0L
@@ -971,6 +975,7 @@ fun ChatScreen(onBack: () -> Unit, onOpenInfo: (Long) -> Unit = {}, onOpenUser: 
                                     }
                                 },
                                 onOpenGame = onOpenGame,
+                                onOpenTrack = { detailTrack = it },
                             )
                         }
                     }
@@ -1025,6 +1030,7 @@ private fun MessageBubble(
     onQuoteClick: () -> Unit,
     onCallBack: () -> Unit = {},
     onOpenGame: (String) -> Unit = {},
+    onOpenTrack: (com.chatua.app.media.Track) -> Unit = {},
 ) {
     val colors = LocalChatColors.current
     val clipboard = LocalClipboardManager.current
@@ -1130,6 +1136,7 @@ private fun MessageBubble(
                         MediaType.CONTACT -> com.chatua.app.ui.chat.ContactContent(message, textColor, quoteColor, onOpenUser)
                         MediaType.CALL -> com.chatua.app.ui.chat.CallLogContent(message, textColor, quoteColor, onCallBack)
                         MediaType.GAME_TTT -> com.chatua.app.ui.chat.GameInviteContent(message, textColor, quoteColor, onOpenGame)
+                        MediaType.MUSIC -> com.chatua.app.ui.chat.MusicShareContent(message, textColor, quoteColor, onOpenTrack)
                         MediaType.VOICE -> VoiceContent(message, textColor)
                         MediaType.VIDEO -> {
                             val path = message.mediaPath

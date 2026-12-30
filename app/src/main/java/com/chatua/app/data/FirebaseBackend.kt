@@ -1544,6 +1544,12 @@ class FirebaseBackend(
         sendMessage(chat, s(R.string.ttt_game_over, p1Name, p1Score, p2Score, p2Name), mediaType = MediaType.TEXT)
     }
 
+    /** Ділиться треком із вкладки «Музика» у чаті з [peerUid] — особливим повідомленням (MediaType.MUSIC). */
+    suspend fun sendTrack(peerUid: String, track: com.chatua.app.media.Track) {
+        val chat = dao.getChatByPeer(peerUid) ?: return
+        sendMessage(chat, s(R.string.music_share_log, track.title, track.artist), mediaType = MediaType.MUSIC, payload = track.toJson())
+    }
+
     // ---------- Закреп (несколько сообщений сразу, как в Telegram) ----------
     /** Закрепляет сообщение, если оно ещё не закреплено, иначе открепляет. Хранит не больше 20 последних. */
     suspend fun togglePinned(chat: ChatEntity, message: MessageEntity): String? {

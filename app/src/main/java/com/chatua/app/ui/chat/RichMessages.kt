@@ -3,11 +3,13 @@ package com.chatua.app.ui.chat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,12 +18,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,12 +35,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +52,7 @@ import com.chatua.app.R
 import com.chatua.app.data.ChatEntity
 import com.chatua.app.data.MessageEntity
 import com.chatua.app.data.Reactions
+import com.chatua.app.media.Track
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -282,6 +291,36 @@ fun GameInviteContent(message: MessageEntity, textColor: Color, accent: Color, o
         Column {
             Text(stringResource(R.string.ttt_bubble_title), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = textColor)
             Text(stringResource(R.string.ttt_bubble_open), fontSize = 13.sp, color = accent)
+        }
+    }
+}
+
+/** Поділений трек із вкладки «Музика»: обкладинка, назва й виконавець, натискання відкриває картку треку. */
+@Composable
+fun MusicShareContent(message: MessageEntity, textColor: Color, accent: Color, onOpen: (Track) -> Unit) {
+    val track = Track.fromJson(message.fileName)
+    val bmp by produceState<Bitmap?>(null, track?.artworkUrl) {
+        value = track?.artworkUrl?.let { com.chatua.app.media.MusicSearch.thumbnail(it) }
+    }
+    Row(
+        Modifier.widthIn(min = 200.dp).clickable(enabled = track != null) { track?.let(onOpen) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(textColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val b = bmp
+            if (b != null) {
+                Image(b.asImageBitmap(), contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)))
+            } else {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = textColor)
+            }
+        }
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(track?.title ?: message.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = textColor, maxLines = 1)
+            Text(track?.artist.orEmpty(), fontSize = 13.sp, color = textColor.copy(alpha = 0.7f), maxLines = 1)
+            Text(stringResource(R.string.music_open_track), fontSize = 13.sp, color = accent)
         }
     }
 }

@@ -16,7 +16,29 @@ data class Track(
     val artist: String,
     val artworkUrl: String,
     val previewUrl: String,
-)
+) {
+    fun toJson(): String = JSONObject().apply {
+        put("id", id); put("title", title); put("artist", artist)
+        put("artworkUrl", artworkUrl); put("previewUrl", previewUrl)
+    }.toString()
+
+    companion object {
+        /** Розбирає JSON, записаний у повідомлення-«поділитися треком» (MediaType.MUSIC). */
+        fun fromJson(json: String?): Track? {
+            if (json.isNullOrBlank()) return null
+            return runCatching {
+                val o = JSONObject(json)
+                Track(
+                    id = o.getString("id"),
+                    title = o.optString("title"),
+                    artist = o.optString("artist"),
+                    artworkUrl = o.optString("artworkUrl"),
+                    previewUrl = o.getString("previewUrl"),
+                )
+            }.getOrNull()
+        }
+    }
+}
 
 /** Літери, що трапляються лише в українській кирилиці (і, ї, є, ґ) — ознака україномовного треку. */
 private val UA_LETTERS = Regex("[іІїЇєЄґҐ]")

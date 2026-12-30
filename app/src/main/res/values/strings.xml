@@ -603,4 +603,22 @@
     <string name="aqua_friend_stats">Рибок %1$d · монет %2$d</string>
     <string name="aqua_gift">Подарувати монети</string>
     <string name="aqua_gift_sent">Подаровано</string>
+    <string name="music_share_log">🎵 Поділився треком: %1$s — %2$s</string>
+    <string name="music_open_track">Відкрити трек</string>
+    <string name="music_tab_favorites">Улюблене</string>
+    <string name="music_tab_collections">Підбірки</string>
+    <string name="music_tab_playlists">Плейлисти</string>
+    <string name="music_tab_history">Історія</string>
+    <string name="music_new_playlist">Новий плейлист</string>
+    <string name="music_playlist_name_hint">Назва плейлиста</string>
+    <string name="music_playlists_empty">Поки немає плейлистів. Створіть перший</string>
+    <string name="music_history_empty">Історія порожня — ще нічого не слухали</string>
+    <string name="music_clear_history">Очистити історію</string>
+    <string name="music_add_to_playlist">Додати в плейлист</string>
+    <string name="music_playlist_empty">У цьому плейлисті поки немає треків</string>
+    <string name="music_share_in_chat">Поділитися в чаті</string>
+    <string name="music_create">Створити</string>
+    <string name="music_delete_playlist">Видалити плейлист</string>
+    <string name="music_added_to_playlist">Додано до «%1$s»</string>
+    <string name="music_send">Надіслати</string>
 </resources>
