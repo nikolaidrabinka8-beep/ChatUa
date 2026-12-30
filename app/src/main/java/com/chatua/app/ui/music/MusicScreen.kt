@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -315,7 +316,6 @@ private fun EmptyHint(text: String) {
     val colors = LocalChatColors.current
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.meta, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.width(8.dp))
         Text(text, color = colors.meta, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
