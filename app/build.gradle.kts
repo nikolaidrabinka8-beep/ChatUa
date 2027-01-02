@@ -101,5 +101,6 @@ dependencies {
     implementation("io.getstream:stream-webrtc-android:1.3.8")
 
     // Spotify App Remote: повне відтворення треків через офіційний застосунок Spotify (потрібен Premium).
-    implementation("com.github.spotify:android-app-remote-sdk:0.8.0-appremote_v2.1.0-auth")
+    // Офіційний AAR не публікується в Maven/JitPack як робочий артефакт — підключаємо напряму з libs/.
+    implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
 }
