@@ -23,6 +23,8 @@ android {
         versionName = "1.4"
         buildConfigField("String", "GIPHY_KEY", "\"${System.getenv("GIPHY_API_KEY") ?: ""}\"")
         buildConfigField("String", "UNSPLASH_KEY", "\"${System.getenv("UNSPLASH_API_KEY") ?: ""}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${System.getenv("SPOTIFY_CLIENT_ID") ?: ""}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"${System.getenv("SPOTIFY_CLIENT_SECRET") ?: ""}\"")
     }
 
     buildTypes {
@@ -97,4 +99,7 @@ dependencies {
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     implementation("io.getstream:stream-webrtc-android:1.3.8")
+
+    // Spotify App Remote: повне відтворення треків через офіційний застосунок Spotify (потрібен Premium).
+    implementation("com.github.spotify:android-app-remote-sdk:0.8.0-appremote_v2.1.0-auth")
 }

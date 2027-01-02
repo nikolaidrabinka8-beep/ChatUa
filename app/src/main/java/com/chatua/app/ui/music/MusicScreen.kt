@@ -72,7 +72,7 @@ import com.chatua.app.R
 import com.chatua.app.data.MusicFavoriteEntity
 import com.chatua.app.data.MusicPlaylistEntity
 import com.chatua.app.data.recordPlay
-import com.chatua.app.media.MusicPlayer
+import com.chatua.app.media.HybridPlayer
 import com.chatua.app.media.MusicSearch
 import com.chatua.app.media.Track
 import com.chatua.app.ui.theme.LocalChatColors
@@ -105,7 +105,13 @@ fun MusicScreen(bottomInset: Dp) {
     var searching by remember { mutableStateOf(false) }
     var section by remember { mutableIntStateOf(Section.FAVORITES.ordinal) }
     var detailTrack by remember { mutableStateOf<Track?>(null) }
+    var detailQueue by remember { mutableStateOf<List<Track>>(emptyList()) }
     var openPlaylist by remember { mutableStateOf<MusicPlaylistEntity?>(null) }
+
+    fun openDetail(t: Track, queue: List<Track>) {
+        detailTrack = t
+        detailQueue = queue
+    }
 
     val favorites by musicDao.observeFavorites().collectAsStateWithLifecycle(initialValue = emptyList())
     val favoriteIds = favorites.map { it.id }.toSet()
@@ -125,8 +131,8 @@ fun MusicScreen(bottomInset: Dp) {
         searching = false
     }
 
-    // Прев'ю грає лише поки відкрита ця вкладка.
-    DisposableEffect(Unit) { onDispose { MusicPlayer.stop() } }
+    // Прев'ю грає лише поки відкрита ця вкладка (повне відтворення в застосунку Spotify не зупиняємо).
+    DisposableEffect(Unit) { onDispose { HybridPlayer.stopPreviewOnly() } }
 
     fun toggleFavorite(t: Track) {
         scope.launch {
@@ -178,13 +184,15 @@ fun MusicScreen(bottomInset: Dp) {
                     Tab(section == Section.HISTORY.ordinal, { section = Section.HISTORY.ordinal }, text = { Text(stringResource(R.string.music_tab_history)) })
                 }
                 when (Section.entries[section]) {
-                    Section.FAVORITES -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
-                        if (favorites.isEmpty()) {
-                            item { EmptyHint(stringResource(R.string.music_favorites_empty)) }
-                        } else {
-                            items(favorites, key = { "f" + it.id }) { f ->
-                                val t = Track(f.id, f.title, f.artist, f.artworkUrl, f.previewUrl)
-                                TrackRow(track = t, isFavorite = true, onToggleFavorite = { toggleFavorite(t) }, onOpenDetail = { detailTrack = t })
+                    Section.FAVORITES -> {
+                        val favoriteTracks = favorites.map { Track(it.id, it.title, it.artist, it.artworkUrl, it.previewUrl) }
+                        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                            if (favoriteTracks.isEmpty()) {
+                                item { EmptyHint(stringResource(R.string.music_favorites_empty)) }
+                            } else {
+                                items(favoriteTracks, key = { "f" + it.id }) { t ->
+                                    TrackRow(track = t, queue = favoriteTracks, isFavorite = true, onToggleFavorite = { toggleFavorite(t) }, onOpenDetail = { openDetail(t, favoriteTracks) })
+                                }
                             }
                         }
                     }
@@ -218,28 +226,31 @@ fun MusicScreen(bottomInset: Dp) {
                             }
                         }
                     }
-                    Section.HISTORY -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
-                        if (history.isNotEmpty()) {
-                            item {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = { scope.launch { musicDao.clearHistory() } }) {
-                                        Text(stringResource(R.string.music_clear_history))
+                    Section.HISTORY -> {
+                        val historyTracks = history.map { Track(it.id, it.title, it.artist, it.artworkUrl, it.previewUrl) }
+                        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+                            if (historyTracks.isNotEmpty()) {
+                                item {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton(onClick = { scope.launch { musicDao.clearHistory() } }) {
+                                            Text(stringResource(R.string.music_clear_history))
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if (history.isEmpty()) {
-                            item { EmptyHint(stringResource(R.string.music_history_empty)) }
-                        } else {
-                            items(history, key = { "h" + it.id }) { h ->
-                                val t = Track(h.id, h.title, h.artist, h.artworkUrl, h.previewUrl)
-                                TrackRow(
-                                    track = t,
-                                    isFavorite = favoriteIds.contains(t.id),
-                                    onToggleFavorite = { toggleFavorite(t) },
-                                    onOpenDetail = { detailTrack = t },
-                                )
+                            if (historyTracks.isEmpty()) {
+                                item { EmptyHint(stringResource(R.string.music_history_empty)) }
+                            } else {
+                                items(historyTracks, key = { "h" + it.id }) { t ->
+                                    TrackRow(
+                                        track = t,
+                                        queue = historyTracks,
+                                        isFavorite = favoriteIds.contains(t.id),
+                                        onToggleFavorite = { toggleFavorite(t) },
+                                        onOpenDetail = { openDetail(t, historyTracks) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -258,9 +269,10 @@ fun MusicScreen(bottomInset: Dp) {
                         items(results, key = { "r" + it.id }) { t ->
                             TrackRow(
                                 track = t,
+                                queue = results,
                                 isFavorite = favoriteIds.contains(t.id),
                                 onToggleFavorite = { toggleFavorite(t) },
-                                onOpenDetail = { detailTrack = t },
+                                onOpenDetail = { openDetail(t, results) },
                             )
                         }
                     }
@@ -269,8 +281,16 @@ fun MusicScreen(bottomInset: Dp) {
         }
     }
 
-    detailTrack?.let { t -> TrackDetailSheet(track = t, onDismiss = { detailTrack = null }) }
-    openPlaylist?.let { p -> PlaylistContentsSheet(playlist = p, onDismiss = { openPlaylist = null }, onOpenTrack = { detailTrack = it }) }
+    detailTrack?.let { t ->
+        TrackDetailSheet(track = t, queue = detailQueue, onDismiss = { detailTrack = null })
+    }
+    openPlaylist?.let { p ->
+        PlaylistContentsSheet(
+            playlist = p,
+            onDismiss = { openPlaylist = null },
+            onOpenTrack = { tracks, t -> openDetail(t, tracks) },
+        )
+    }
 }
 
 @Composable
@@ -321,14 +341,18 @@ private fun EmptyHint(text: String) {
 }
 
 @Composable
-fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> Unit, onOpenDetail: () -> Unit = {}) {
+fun TrackRow(track: Track, queue: List<Track>, isFavorite: Boolean, onToggleFavorite: () -> Unit, onOpenDetail: () -> Unit = {}) {
     val colors = LocalChatColors.current
-    val playingId by MusicPlayer.playingId.collectAsStateWithLifecycle()
-    val buffering by MusicPlayer.buffering.collectAsStateWithLifecycle()
-    val pos by MusicPlayer.positionMs.collectAsStateWithLifecycle()
-    val dur by MusicPlayer.durationMs.collectAsStateWithLifecycle()
-    val isPlaying = playingId == track.id
-    val isLoading = isPlaying && buffering
+    val playingId by HybridPlayer.playingId.collectAsStateWithLifecycle()
+    val usingSpotify by HybridPlayer.usingSpotify.collectAsStateWithLifecycle()
+    val buffering by HybridPlayer.buffering.collectAsStateWithLifecycle()
+    val previewPos by com.chatua.app.media.MusicPlayer.positionMs.collectAsStateWithLifecycle()
+    val previewDur by com.chatua.app.media.MusicPlayer.durationMs.collectAsStateWithLifecycle()
+    val spotifyPos by com.chatua.app.media.SpotifyRemoteController.positionMs.collectAsStateWithLifecycle()
+    val spotifyDur by com.chatua.app.media.SpotifyRemoteController.durationMs.collectAsStateWithLifecycle()
+    val spotifyPaused by com.chatua.app.media.SpotifyRemoteController.isPaused.collectAsStateWithLifecycle()
+    val isPlaying = playingId == track.id && (if (usingSpotify) !spotifyPaused else true)
+    val isLoading = playingId == track.id && buffering
     val context = LocalContext.current
     val musicDao = (context.applicationContext as ChatUaApp).container.musicDao
     val scope = rememberCoroutineScope()
@@ -361,8 +385,8 @@ fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> Unit, on
                 )
             }
             IconButton(onClick = {
-                val starting = !isPlaying
-                MusicPlayer.toggle(track.id, track.previewUrl)
+                val starting = playingId != track.id
+                HybridPlayer.toggle(context, queue, track)
                 if (starting) scope.launch { musicDao.recordPlay(track) }
             }) {
                 if (isLoading) {
@@ -376,11 +400,15 @@ fun TrackRow(track: Track, isFavorite: Boolean, onToggleFavorite: () -> Unit, on
                 }
             }
         }
-        if (isPlaying && !buffering && dur > 0) {
-            LinearProgressIndicator(
-                progress = { (pos / dur.toFloat()).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
+        if (playingId == track.id && !buffering) {
+            val pos: Long = if (usingSpotify) spotifyPos else previewPos.toLong()
+            val dur: Long = if (usingSpotify) spotifyDur else previewDur.toLong()
+            if (dur > 0) {
+                LinearProgressIndicator(
+                    progress = { (pos / dur.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
         }
     }
 }

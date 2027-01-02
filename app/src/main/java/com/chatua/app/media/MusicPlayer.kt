@@ -15,6 +15,7 @@ object MusicPlayer {
     val durationMs = MutableStateFlow(0)
 
     private var player: MediaPlayer? = null
+    private var onCompleted: (() -> Unit)? = null
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -24,7 +25,8 @@ object MusicPlayer {
         }
     }
 
-    fun toggle(id: String, previewUrl: String) {
+    /** [onCompleted] викликається, коли прев'ю догравало до кінця саме собою (не через stop() ззовні) — для автопереходу до наступного треку. */
+    fun toggle(id: String, previewUrl: String, onCompleted: (() -> Unit)? = null) {
         if (playingId.value == id) {
             stop()
             return
@@ -45,9 +47,14 @@ object MusicPlayer {
                 it.start()
                 handler.post(tick)
             }
-            p.setOnCompletionListener { stop() }
+            p.setOnCompletionListener {
+                val cb = this.onCompleted
+                stop()
+                cb?.invoke()
+            }
             p.setOnErrorListener { _, _, _ -> stop(); true }
             player = p
+            this.onCompleted = onCompleted
             playingId.value = id
             buffering.value = true
             positionMs.value = 0
@@ -63,6 +70,7 @@ object MusicPlayer {
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
+        onCompleted = null
         playingId.value = null
         buffering.value = false
         positionMs.value = 0

@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 /** Вміст одного плейлиста: список треків (з можливістю відкрити й прибрати), видалення плейлиста цілком. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaylistContentsSheet(playlist: MusicPlaylistEntity, onDismiss: () -> Unit, onOpenTrack: (Track) -> Unit) {
+fun PlaylistContentsSheet(playlist: MusicPlaylistEntity, onDismiss: () -> Unit, onOpenTrack: (List<Track>, Track) -> Unit) {
     val colors = LocalChatColors.current
     val context = LocalContext.current
     val musicDao = (context.applicationContext as ChatUaApp).container.musicDao
@@ -70,11 +70,12 @@ fun PlaylistContentsSheet(playlist: MusicPlaylistEntity, onDismiss: () -> Unit, 
                     Text(stringResource(R.string.music_playlist_empty), color = colors.meta)
                 }
             } else {
+                val playlistTracks = tracks.map { Track(it.trackId, it.title, it.artist, it.artworkUrl, it.previewUrl) }
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                     items(tracks, key = { it.id }) { pt ->
                         val t = Track(pt.trackId, pt.title, pt.artist, pt.artworkUrl, pt.previewUrl)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f).clickable { onOpenTrack(t) }) {
+                            Box(Modifier.weight(1f).clickable { onOpenTrack(playlistTracks, t) }) {
                                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                     Text(t.title, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Text(t.artist, color = colors.meta, fontSize = 13.sp, maxLines = 1)

@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Spotify App Remote SDK публикуется только через JitPack.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

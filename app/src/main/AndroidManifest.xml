@@ -22,6 +22,11 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Потрібно, щоб застосунок міг виявити встановлений Spotify і під'єднатись через App Remote. -->
+    <queries>
+        <package android:name="com.spotify.music" />
+    </queries>
+
     <application
         android:name=".ChatUaApp"
         android:allowBackup="false"
